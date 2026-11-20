@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+{% block title %}Residents{% endblock %}
+{% block page_title %}Resident register{% endblock %}
+{% block page_subtitle %}{{ residents|length }} record(s) · search by name, room or resident ID{% endblock %}
+
+{% block content %}
+<div class="panel mb-4">
+  <form class="filter-bar" method="get" action="{{ url_for('admin.residents') }}">
+    <div class="filter-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search name, room or RES code…" aria-label="Search residents">
+    </div>
+    <select class="form-select" name="status" aria-label="Status filter">
+      <option value="active" {{ 'selected' if status == 'active' }}>Active residents</option>
+      <option value="inactive" {{ 'selected' if status == 'inactive' }}>Discharged</option>
+      <option value="all" {{ 'selected' if status == 'all' }}>All records</option>
+    </select>
+    <select class="form-select" name="caregiver_id" aria-label="Caregiver filter">
+      <option value="">All caregivers</option>
+      {% for caregiver in caregivers %}
+        <option value="{{ caregiver.id }}" {{ 'selected' if caregiver_id == caregiver.id }}>{{ caregiver.full_name }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter me-2"></i>Apply</button>
+    <a class="btn btn-light" href="{{ url_for('admin.residents') }}">Reset</a>
+    <a class="btn btn-outline-primary ms-auto" href="{{ url_for('admin.resident_new') }}"><i class="fa-solid fa-plus me-2"></i>Add resident</a>
+  </form>
+</div>
+
+<div class="panel">
+  {% if residents %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Resident</th>
+            <th>Room</th>
+            <th>Age / Gender</th>
+            <th>Allergies</th>
+            <th>Caregiver</th>
+            <th>Active orders</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for resident in residents %}
+            <tr>
+              <td>
+                <div class="table-person">
+                  <span class="avatar avatar-xs">{{ resident.full_name[:1]|upper }}</span>
+                  <div>
+                    <a href="{{ url_for('admin.resident_detail', resident_id=resident.id) }}">{{ resident.full_name }}</a>
+                    <small>{{ resident.resident_code }}</small>
+                  </div>
+                </div>
+              </td>
+              <td><span class="chip chip-neutral"><i class="fa-solid fa-door-open"></i>{{ resident.room_number }}</span></td>
+              <td class="small">{{ resident.age }} · {{ resident.gender }}</td>
+              <td>
+                {% if resident.allergy_list %}
+                  <div class="d-flex flex-wrap gap-1">
+                    {% for allergy in resident.allergy_list[:2] %}
+                      <span class="chip chip-danger">{{ allergy }}</span>
+                    {% endfor %}
+                    {% if resident.allergy_list|length > 2 %}
+                      <span class="chip chip-neutral">+{{ resident.allergy_list|length - 2 }}</span>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <span class="text-muted small">None recorded</span>
+                {% endif %}
+              </td>
+              <td class="small">{{ resident.caregiver.full_name if resident.caregiver else 'Unassigned' }}</td>
+              <td><strong>{{ resident.active_prescriptions|length }}</strong></td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.resident_detail', resident_id=resident.id) }}" title="View profile" aria-label="View {{ resident.full_name }}">
+                    <i class="fa-regular fa-eye"></i>
+                  </a>
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.resident_edit', resident_id=resident.id) }}" title="Edit" aria-label="Edit {{ resident.full_name }}">
+                    <i class="fa-solid fa-pen"></i>
+                  </a>
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.resident_badge', resident_id=resident.id) }}" title="Print QR badge" aria-label="QR badge for {{ resident.full_name }}">
+                    <i class="fa-solid fa-qrcode"></i>
+                  </a>
+                  <form method="post" action="{{ url_for('admin.resident_delete', resident_id=resident.id) }}"
+                        data-confirm="Delete {{ resident.full_name }} ({{ resident.resident_code }})? All prescriptions and dose history for this resident will be removed.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-icon-sm text-danger" type="submit" title="Delete" aria-label="Delete {{ resident.full_name }}">
+                      <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-user-slash', 'No residents found', 'Adjust your filters or add a new resident to the register.') }}
+  {% endif %}
+</div>
+{% endblock %}

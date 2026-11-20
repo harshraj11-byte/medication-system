@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status_badge, empty_state %}
+{% block title %}Shift Handover{% endblock %}
+{% block page_title %}Shift handover logbook{% endblock %}
+{% block page_subtitle %}Doses from {{ window_start.strftime('%d %b, %H:%M') }} to {{ now.strftime('%d %b, %H:%M') }}{% endblock %}
+
+{% block content %}
+<div class="panel mb-4 no-print">
+  <div class="filter-bar">
+    <div class="segmented" role="group" aria-label="Handover window">
+      {% for value in [6, 12, 24] %}
+        <a class="segmented-item {{ 'active' if hours == value }}" href="{{ url_for('reports.handover', hours=value) }}">Last {{ value }}h</a>
+      {% endfor %}
+    </div>
+    <div class="ms-auto d-flex gap-2 flex-wrap">
+      <a class="btn btn-outline-primary btn-sm" href="{{ url_for('reports.export_handover', hours=hours) }}">
+        <i class="fa-solid fa-file-csv me-2"></i>Export CSV
+      </a>
+      <button class="btn btn-sm btn-primary" type="button" data-print><i class="fa-solid fa-print me-2"></i>Print logbook</button>
+    </div>
+  </div>
+  <div class="handover-summary">
+    <div class="handover-stat danger">
+      <span>Unresolved</span>
+      <strong>{{ unresolved|length }}</strong>
+      <small>missed, delayed or overdue</small>
+    </div>
+    <div class="handover-stat ok">
+      <span>Completed</span>
+      <strong>{{ resolved|length }}</strong>
+      <small>doses given in window</small>
+    </div>
+    <div class="handover-stat">
+      <span>Window start</span>
+      <strong>{{ window_start.strftime('%H:%M') }}</strong>
+      <small>{{ window_start.strftime('%d %b') }}</small>
+    </div>
+    <div class="handover-stat">
+      <span>Prepared</span>
+      <strong>{{ now.strftime('%H:%M') }}</strong>
+      <small>{{ current_user.full_name }}</small>
+    </div>
+  </div>
+</div>
+
+<div class="panel mb-4">
+  <div class="panel-head">
+    <div>
+      <h2><i class="fa-solid fa-triangle-exclamation me-2"></i>Unresolved doses requiring follow-up</h2>
+      <p>Carry these forward into the next shift</p>
+    </div>
+  </div>
+  {% if unresolved %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead><tr><th>Due</th><th>Resident</th><th>Medicine</th><th>Status</th><th>Recorded by</th><th>Reason / next step</th></tr></thead>
+        <tbody>
+          {% for sched in unresolved %}
+            {% set log = sched.administration_log %}
+            <tr>
+              <td class="small text-nowrap">
+                <strong>{{ sched.scheduled_time|time12 }}</strong>
+                <small class="d-block text-muted">{{ sched.scheduled_date.strftime('%d %b') }}</small>
+              </td>
+              <td>
+                <div class="table-person">
+                  <span class="avatar avatar-xs">{{ sched.resident.full_name[:1]|upper }}</span>
+                  <div>
+                    <a href="{{ url_for('caregiver.resident_view', resident_id=sched.resident.id) }}">{{ sched.resident.full_name }}</a>
+                    <small>Room {{ sched.resident.room_number }} · {{ sched.resident.resident_code }}</small>
+                  </div>
+                </div>
+              </td>
+              <td class="small"><strong>{{ sched.medicine.name }}</strong> {{ sched.prescription.dosage }}</td>
+              <td>{{ status_badge(sched.status_key, sched.status_label) }}</td>
+              <td class="small text-muted">{{ log.administered_by.full_name if log and log.administered_by else 'Not recorded' }}</td>
+              <td class="small">
+                {{ (log.delay_reason if log else '') or 'Awaiting caregiver action' }}
+                {% if log and log.caregiver_remarks %}<small class="d-block text-muted">“{{ log.caregiver_remarks }}”</small>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-champagne-glasses', 'Clean handover', 'No missed, delayed or overdue doses in this window.') }}
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2><i class="fa-solid fa-circle-check me-2"></i>Doses completed in this window</h2>
+      <p>{{ resolved|length }} record(s)</p>
+    </div>
+  </div>
+  {% if resolved %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead><tr><th>Given at</th><th>Resident</th><th>Medicine</th><th>Caregiver</th><th>Vitals</th></tr></thead>
+        <tbody>
+          {% for sched in resolved %}
+            {% set log = sched.administration_log %}
+            <tr>
+              <td class="small text-nowrap">{{ log.administered_at.strftime('%d %b, %H:%M') if log else '—' }}</td>
+              <td class="small">{{ sched.resident.full_name }} <span class="text-muted">· Room {{ sched.resident.room_number }}</span></td>
+              <td class="small">{{ sched.medicine.name }} {{ sched.prescription.dosage }}</td>
+              <td class="small text-muted">{{ log.administered_by.full_name if log and log.administered_by else '—' }}</td>
+              <td class="small text-muted">{{ log.vitals_text if log and log.vitals_recorded else '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">No doses were given in this window.</p>
+  {% endif %}
+
+  <div class="sign-block">
+    <div><span>Outgoing caregiver</span><div class="sign-line"></div></div>
+    <div><span>Incoming caregiver</span><div class="sign-line"></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/print.js') }}"></script>
+{% endblock %}

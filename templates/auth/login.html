@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}login-body{% endblock %}
+
+{% block body %}
+<div class="login-wrap">
+  <section class="login-hero">
+    <div class="login-hero-inner">
+      <a class="brand brand-light" href="{{ url_for('auth.login') }}">
+        <span class="brand-mark"><i class="fa-solid fa-heart-pulse"></i></span>
+        <span class="brand-text">
+          <strong>ElderMed</strong>
+          <small>Medication Management System</small>
+        </span>
+      </a>
+
+      <h1>Every dose, every resident,<br>accounted for.</h1>
+      <p class="login-lede">
+        A calm, auditable medication round for old-age homes - prescriptions, schedules,
+        stock and shift handover in one place.
+      </p>
+
+      <ul class="login-points">
+        <li><i class="fa-solid fa-circle-check"></i> Auto-generated dose schedules with allergy safety checks</li>
+        <li><i class="fa-solid fa-circle-check"></i> Vitals-aware administration with a full audit trail</li>
+        <li><i class="fa-solid fa-circle-check"></i> Live stock decrement, low-stock and expiry alerts</li>
+        <li><i class="fa-solid fa-circle-check"></i> Shift handover logbook and printable compliance reports</li>
+      </ul>
+
+      <div class="login-hero-foot">
+        <i class="fa-solid fa-shield-heart"></i>
+        <span>Clinical data is available to signed-in staff only.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-card">
+      <div class="login-card-head">
+        <span class="eyebrow">Staff access</span>
+        <h2>Sign in to ElderMed</h2>
+        <p>Use your staff credentials to open your shift.</p>
+      </div>
+
+      <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" class="login-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+          <label class="form-label" for="username">Username or email</label>
+          <div class="input-icon">
+            <i class="fa-regular fa-user"></i>
+            <input class="form-control" id="username" name="username" value="{{ username }}" placeholder="admin" autocomplete="username" required autofocus>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="password">Password</label>
+          <div class="input-icon">
+            <i class="fa-solid fa-lock"></i>
+            <input class="form-control" id="password" name="password" type="password" placeholder="••••••••" autocomplete="current-password" required>
+            <button class="btn-reveal" type="button" data-toggle-password="#password" aria-label="Show password">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between mb-4">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="remember" name="remember">
+            <label class="form-check-label small" for="remember">Keep me signed in</label>
+          </div>
+          <span class="small text-muted"><i class="fa-solid fa-lock me-1"></i>Encrypted session</span>
+        </div>
+
+        <button class="btn btn-primary btn-lg w-100" type="submit">
+          <i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Sign in
+        </button>
+      </form>
+
+      <div class="demo-creds">
+        <div class="demo-creds-head">
+          <span><i class="fa-solid fa-flask"></i> Demo accounts</span>
+          <small>Click a card to fill the form</small>
+        </div>
+        <button class="demo-cred" type="button" data-demo-user="admin" data-demo-pass="Admin@123">
+          <span class="demo-role">Administrator</span>
+          <strong>admin</strong>
+          <code>Admin@123</code>
+        </button>
+        <button class="demo-cred" type="button" data-demo-user="caregiver1" data-demo-pass="Care@123">
+          <span class="demo-role">Caregiver</span>
+          <strong>caregiver1</strong>
+          <code>Care@123</code>
+        </button>
+      </div>
+    </div>
+
+    <p class="login-legal">
+      ElderMed demo build · Data is synthetic and for demonstration only.
+    </p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/login.js') }}"></script>
+{% endblock %}

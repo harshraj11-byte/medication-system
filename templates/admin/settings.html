@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings &amp; audit{% endblock %}
+{% block page_subtitle %}System data, staff accounts and demonstration controls{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-database me-2"></i>System data</h2>
+          <p>Everything currently stored in the SQLite database</p>
+        </div>
+      </div>
+      <div class="count-grid">
+        <div><span>Residents</span><strong>{{ counts.residents }}</strong></div>
+        <div><span>Medicines</span><strong>{{ counts.medicines }}</strong></div>
+        <div><span>Stock batches</span><strong>{{ counts.batches }}</strong></div>
+        <div><span>Prescriptions</span><strong>{{ counts.prescriptions }}</strong></div>
+        <div><span>Dose slots</span><strong>{{ counts.schedules }}</strong></div>
+        <div><span>Admin records</span><strong>{{ counts.logs }}</strong></div>
+      </div>
+      <p class="small text-muted mb-0 mt-3"><i class="fa-solid fa-hard-drive me-1"></i>Database file: <code>{{ db_uri }}</code></p>
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-users-gear me-2"></i>Staff accounts</h2>
+          <p>Role based access is enforced on every route</p>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-clean align-middle mb-0">
+          <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Phone</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for member in staff %}
+              <tr>
+                <td>
+                  <div class="table-person">
+                    <span class="avatar avatar-xs">{{ member.initials }}</span>
+                    <div><strong>{{ member.full_name }}</strong><small>{{ member.email }}</small></div>
+                  </div>
+                </td>
+                <td><code>{{ member.username }}</code></td>
+                <td><span class="chip {{ 'chip-cyan' if member.is_admin else 'chip-neutral' }}">{{ member.role|title }}</span></td>
+                <td class="small text-muted">{{ member.phone or '—' }}</td>
+                <td>
+                  <span class="pill {{ 'pill-given' if member.is_active else 'pill-missed' }}">
+                    <i class="fa-solid {{ 'fa-circle-check' if member.is_active else 'fa-circle-xmark' }}"></i>{{ 'Active' if member.is_active else 'Disabled' }}
+                  </span>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-shield-heart me-2"></i>Recent audit trail</h2>
+          <p>Latest 12 recorded actions</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('admin.audit_logs') }}">Full audit log</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-clean align-middle mb-0">
+          <thead><tr><th>When</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for entry in audit_rows[:12] %}
+              <tr>
+                <td class="small text-nowrap text-muted">{{ entry.timestamp.strftime('%d %b, %H:%M') }}</td>
+                <td class="small">{{ entry.actor }}</td>
+                <td><span class="chip chip-neutral">{{ entry.action }}</span></td>
+                <td class="small text-muted">{{ entry.details }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-muted small">No audit entries recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel mb-4 demo-panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-flask me-2"></i>Demo data</h2>
+          <p>Reset for a clean viva demonstration</p>
+        </div>
+      </div>
+      <p class="small text-muted">
+        Rebuilds residents, medicines, prescriptions, 7 days of dose history and the stock
+        situation. Your staff accounts are recreated with the standard demo credentials.
+      </p>
+      <ul class="tip-list small">
+        <li><i class="fa-solid fa-check"></i>8 residents across 7 rooms</li>
+        <li><i class="fa-solid fa-check"></i>10 medicines with low-stock / expired batches</li>
+        <li><i class="fa-solid fa-check"></i>18 prescriptions with generated schedules</li>
+        <li><i class="fa-solid fa-check"></i>~1 week of given / missed / delayed history</li>
+      </ul>
+      <form method="post" action="{{ url_for('admin.reseed') }}"
+            data-confirm="Reset ALL data and reload the demo dataset? Current residents, prescriptions and dose history will be replaced.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger w-100" type="submit">
+          <i class="fa-solid fa-rotate me-2"></i>Reset / Re-seed demo data
+        </button>
+      </form>
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-key me-2"></i>Demo credentials</h2></div>
+      </div>
+      <div class="cred-row"><span>Administrator</span><code>admin / Admin@123</code></div>
+      <div class="cred-row"><span>Caregiver</span><code>caregiver1 / Care@123</code></div>
+      <p class="small text-muted mb-0 mt-3">Passwords are stored as Werkzeug bcrypt hashes.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-circle-info me-2"></i>Compliance defaults</h2></div>
+      </div>
+      <div class="cred-row"><span>Overdue grace period</span><strong>30 minutes</strong></div>
+      <div class="cred-row"><span>Expiry warning window</span><strong>30 days</strong></div>
+      <div class="cred-row"><span>Handover window</span><strong>12 hours</strong></div>
+      <div class="cred-row"><span>Schedule horizon</span><strong>30 days ahead</strong></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

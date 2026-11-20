@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block page_title %}Audit trail{% endblock %}
+{% block page_subtitle %}Every clinical and security action, newest first{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2><i class="fa-solid fa-shield-heart me-2"></i>{{ pagination.total }} recorded action(s)</h2>
+      <p>Page {{ pagination.page }} of {{ pagination.pages or 1 }}</p>
+    </div>
+    <a class="btn btn-sm btn-light" href="{{ url_for('admin.settings') }}"><i class="fa-solid fa-arrow-left me-2"></i>Settings</a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-clean align-middle mb-0">
+      <thead><tr><th>Timestamp</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for entry in pagination.items %}
+          <tr>
+            <td class="small text-nowrap text-muted">{{ entry.timestamp.strftime('%d %b %Y, %H:%M') }}</td>
+            <td class="small">
+              {{ entry.actor }}
+              {% if entry.user %}<small class="d-block text-muted">{{ entry.user.role|title }}</small>{% endif %}
+            </td>
+            <td><span class="chip chip-neutral">{{ entry.action }}</span></td>
+            <td class="small text-muted">{{ entry.details }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="text-muted small">No audit entries recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.pages > 1 %}
+    <nav class="mt-4" aria-label="Audit log pages">
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+          <a class="page-link" href="{{ url_for('admin.audit_logs', page=pagination.prev_num) }}">Previous</a>
+        </li>
+        {% for page in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+          {% if page %}
+            <li class="page-item {{ 'active' if page == pagination.page }}">
+              <a class="page-link" href="{{ url_for('admin.audit_logs', page=page) }}">{{ page }}</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+          <a class="page-link" href="{{ url_for('admin.audit_logs', page=pagination.next_num) }}">Next</a>
+        </li>
+      </ul>
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

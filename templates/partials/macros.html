@@ -1,0 +1,64 @@
+{% macro status_badge(key, label=None) -%}
+  {%- set icons = {
+      'given': 'fa-circle-check',
+      'missed': 'fa-circle-xmark',
+      'delayed': 'fa-clock-rotate-left',
+      'scheduled': 'fa-hourglass-half',
+      'overdue': 'fa-triangle-exclamation',
+      'active': 'fa-circle-check',
+      'completed': 'fa-flag-checkered',
+      'discontinued': 'fa-ban',
+      'ok': 'fa-circle-check',
+      'low': 'fa-arrow-trend-down',
+      'expiring': 'fa-hourglass-end',
+      'expired': 'fa-skull-crossbones',
+      'out': 'fa-circle-exclamation'
+  } -%}
+  {%- set labels = {
+      'given': 'Given',
+      'missed': 'Missed',
+      'delayed': 'Delayed',
+      'scheduled': 'Upcoming',
+      'overdue': 'Overdue',
+      'active': 'Active',
+      'completed': 'Completed',
+      'discontinued': 'Discontinued',
+      'ok': 'In stock',
+      'low': 'Low stock',
+      'expiring': 'Expiring soon',
+      'expired': 'Expired',
+      'out': 'Out of stock'
+  } -%}
+  <span class="pill pill-{{ key }}">
+    <i class="fa-solid {{ icons.get(key, 'fa-circle') }}"></i>{{ label or labels.get(key, key|title) }}
+  </span>
+{%- endmacro %}
+
+{% macro stat_card(label, value, icon, tone='navy', hint='', count_key=None) -%}
+<div class="col-6 col-xl-3">
+  <div class="metric-card tone-{{ tone }}">
+    <div class="metric-icon"><i class="fa-solid {{ icon }}"></i></div>
+    <div class="metric-body">
+      <span class="metric-label">{{ label }}</span>
+      <span class="metric-value"{% if count_key %} data-count="{{ count_key }}"{% endif %}>{{ value }}</span>
+      {% if hint %}<span class="metric-hint">{{ hint }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro empty_state(icon, title, text) -%}
+<div class="empty-state">
+  <i class="fa-solid {{ icon }}"></i>
+  <h3>{{ title }}</h3>
+  <p>{{ text }}</p>
+</div>
+{%- endmacro %}
+
+{% macro resident_avatar(resident, size='md') -%}
+<span class="avatar avatar-{{ size }}">{{ resident.full_name[:1]|upper }}</span>
+{%- endmacro %}
+
+{% macro allergy_chip(text) -%}
+<span class="chip chip-danger"><i class="fa-solid fa-triangle-exclamation"></i>{{ text }}</span>
+{%- endmacro %}

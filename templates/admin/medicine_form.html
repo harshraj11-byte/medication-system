@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit medicine' if medicine else 'Add medicine' }}{% endblock %}
+{% block page_title %}{{ 'Edit medicine' if medicine else 'Add medicine' }}{% endblock %}
+{% block page_subtitle %}{{ medicine.label if medicine else 'Add a new medicine to the formulary' }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-xl-7">
+    <form method="post" class="panel" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-capsules me-2"></i>Medicine details</h2>
+          <p>Formulary entries are reused across residents</p>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="name">Brand / medicine name <span class="text-danger">*</span></label>
+          <input class="form-control" id="name" name="name" required
+                 value="{{ form.get('name', medicine.name if medicine else '') }}" placeholder="Amlodipine">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="generic_name">Generic name</label>
+          <input class="form-control" id="generic_name" name="generic_name"
+                 value="{{ form.get('generic_name', medicine.generic_name if medicine else '') or '' }}" placeholder="Norvasc">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="form">Dosage form</label>
+          {% set form_value = form.get('form', medicine.form if medicine else 'tablet') %}
+          <select class="form-select" id="form" name="form">
+            {% for option in ['tablet', 'syrup', 'injection', 'capsule', 'topical'] %}
+              <option value="{{ option }}" {{ 'selected' if form_value == option }}>{{ option|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="unit">Unit</label>
+          {% set unit_value = form.get('unit', medicine.unit if medicine else 'mg') %}
+          <select class="form-select" id="unit" name="unit">
+            {% for option in ['mg', 'ml', 'units'] %}
+              <option value="{{ option }}" {{ 'selected' if unit_value == option }}>{{ option }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">Doses are deducted from stock in this unit.</div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="instructions">Administration instructions</label>
+          <textarea class="form-control" id="instructions" name="instructions" rows="3"
+                    placeholder="Take with water. Monitor blood pressure.">{{ form.get('instructions', medicine.instructions if medicine else '') or '' }}</textarea>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a class="btn btn-light" href="{{ url_for('admin.medicines') }}">Cancel</a>
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk me-2"></i>{{ 'Save changes' if medicine else 'Add medicine' }}</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-circle-info me-2"></i>Formulary notes</h2></div>
+      </div>
+      <ul class="tip-list">
+        <li><i class="fa-solid fa-check"></i>Keep generic names accurate - allergy checking uses both names.</li>
+        <li><i class="fa-solid fa-check"></i>Stock is tracked per batch under Inventory, not here.</li>
+        <li><i class="fa-solid fa-check"></i>Medicines linked to prescriptions cannot be deleted.</li>
+        <li><i class="fa-solid fa-check"></i>Injection forms automatically require a vitals check on administration.</li>
+      </ul>
+      {% if medicine %}
+        <div class="mt-3 d-flex gap-2">
+          <a class="btn btn-light flex-grow-1" href="{{ url_for('inventory.index', q=medicine.name) }}"><i class="fa-solid fa-boxes-stacked me-2"></i>View stock</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

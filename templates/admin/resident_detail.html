@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status_badge, empty_state %}
+{% block title %}{{ resident.full_name }}{% endblock %}
+{% block page_title %}{{ resident.full_name }}{% endblock %}
+{% block page_subtitle %}Room {{ resident.room_number }} · {{ resident.resident_code }} · {{ resident.age }} yrs · {{ resident.gender }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+  <a class="link-quiet" href="{{ url_for('admin.residents') }}"><i class="fa-solid fa-arrow-left me-1"></i>Back to register</a>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-light" href="{{ url_for('admin.resident_badge', resident_id=resident.id) }}"><i class="fa-solid fa-qrcode me-2"></i>Print badge</a>
+    <a class="btn btn-light" href="{{ url_for('caregiver.doses', resident_code=resident.resident_code, shift='all') }}"><i class="fa-solid fa-tablets me-2"></i>Dose board</a>
+    <a class="btn btn-primary" href="{{ url_for('admin.resident_edit', resident_id=resident.id) }}"><i class="fa-solid fa-pen me-2"></i>Edit profile</a>
+  </div>
+</div>
+
+{% if resident.allergy_list %}
+<div class="alert alert-danger d-flex align-items-start gap-3">
+  <i class="fa-solid fa-triangle-exclamation fa-lg mt-1"></i>
+  <div>
+    <strong>Allergy alert</strong>
+    <div class="mt-1 d-flex flex-wrap gap-2">
+      {% for allergy in resident.allergy_list %}<span class="chip chip-danger">{{ allergy }}</span>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="panel mb-4">
+      <div class="profile-head">
+        <span class="avatar avatar-lg">{{ resident.full_name[:1]|upper }}</span>
+        <div>
+          <h2>{{ resident.full_name }}</h2>
+          <p>Room {{ resident.room_number }} · {{ resident.resident_code }}</p>
+          <span class="pill {{ 'pill-active' if resident.is_active else 'pill-discontinued' }}">
+            <i class="fa-solid {{ 'fa-circle-check' if resident.is_active else 'fa-ban' }}"></i>{{ resident.status_label }}
+          </span>
+        </div>
+      </div>
+
+      <div class="profile-rows">
+        <div><span>Age / Gender</span><strong>{{ resident.age }} · {{ resident.gender }}</strong></div>
+        <div><span>Assigned caregiver</span><strong>{{ resident.caregiver.full_name if resident.caregiver else 'Unassigned' }}</strong></div>
+        <div><span>Active orders</span><strong>{{ resident.active_prescriptions|length }}</strong></div>
+        <div><span>30-day adherence</span><strong>{{ adherence.rate }}%</strong></div>
+      </div>
+
+      <div class="emergency-box">
+        <h3><i class="fa-solid fa-phone-volume"></i>Emergency contact</h3>
+        <strong>{{ resident.emergency_contact_name or 'Not recorded' }}</strong>
+        <p class="mb-2 small text-muted">{{ resident.emergency_contact_phone or 'No phone on file' }}</p>
+        {% if resident.emergency_contact_phone %}
+          <a class="btn btn-outline-danger btn-sm w-100" href="tel:{{ resident.emergency_contact_phone }}">
+            <i class="fa-solid fa-phone me-2"></i>Call now
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-qrcode me-2"></i>Bed / wristband badge</h2></div>
+      </div>
+      <div class="qr-preview">
+        <img src="{{ qr_data_uri }}" alt="QR code for {{ resident.resident_code }}">
+        <span>{{ resident.resident_code }}</span>
+      </div>
+      <a class="btn btn-light w-100 mt-3" href="{{ url_for('admin.resident_badge', resident_id=resident.id) }}" target="_blank" rel="noopener">
+        <i class="fa-solid fa-print me-2"></i>Open printable badge
+      </a>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-notes-medical me-2"></i>Medical history</h2></div>
+      </div>
+      <p class="small text-muted mb-0">{{ resident.medical_history or 'No history recorded.' }}</p>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="row g-3 mb-1">
+      <div class="col-4"><div class="mini-metric"><span>Given (30d)</span><strong>{{ adherence.given }}</strong></div></div>
+      <div class="col-4"><div class="mini-metric"><span>Missed (30d)</span><strong>{{ adherence.missed + adherence.overdue }}</strong></div></div>
+      <div class="col-4"><div class="mini-metric"><span>Due (30d)</span><strong>{{ adherence.due }}</strong></div></div>
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-prescription me-2"></i>Prescriptions</h2>
+          <p>All orders on file, newest first</p>
+        </div>
+        <a class="btn btn-sm btn-primary" href="{{ url_for('admin.prescription_new', resident_id=resident.id) }}">
+          <i class="fa-solid fa-plus me-1"></i>New order
+        </a>
+      </div>
+      {% if prescriptions %}
+        <div class="table-responsive">
+          <table class="table table-clean align-middle mb-0">
+            <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Period</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {% for pres in prescriptions %}
+                <tr>
+                  <td>
+                    <strong>{{ pres.medicine.name }}</strong>
+                    <small class="d-block text-muted">{{ pres.medicine.generic_name or '—' }}</small>
+                    {% if conflicts.get(pres.id) %}
+                      <span class="chip chip-danger mt-1" title="{{ conflicts[pres.id]|join('; ') }}">
+                        <i class="fa-solid fa-triangle-exclamation"></i>Allergy conflict
+                      </span>
+                    {% endif %}
+                  </td>
+                  <td>{{ pres.dosage }}</td>
+                  <td>
+                    {{ pres.frequency_label }}
+                    {% if pres.frequency != 'as_needed' %}
+                      <small class="d-block text-muted">{{ pres.effective_timings|join(', ') }}</small>
+                    {% endif %}
+                  </td>
+                  <td class="small text-muted">{{ pres.start_date.strftime('%d %b %y') }} → {{ pres.end_date.strftime('%d %b %y') }}</td>
+                  <td>{{ status_badge(pres.status) }}</td>
+                  <td class="text-end">
+                    <a class="btn btn-icon-sm" href="{{ url_for('admin.prescription_edit', prescription_id=pres.id) }}" aria-label="Edit prescription">
+                      <i class="fa-solid fa-pen"></i>
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty_state('fa-prescription-bottle-medical', 'No prescriptions', 'Create the first medication order for this resident.') }}
+      {% endif %}
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-tablets me-2"></i>Today's doses</h2>
+          <p>{{ today_schedules|length }} scheduled for {{ today.strftime('%d %b %Y') }}</p>
+        </div>
+      </div>
+      {% if today_schedules %}
+        <ul class="timeline">
+          {% for sched in today_schedules %}
+            <li class="timeline-item">
+              <span class="timeline-time">{{ sched.scheduled_time|time12 }}</span>
+              <div class="timeline-body">
+                <strong>{{ sched.medicine.name }} {{ sched.prescription.dosage }}</strong>
+                <small>{{ sched.prescription.frequency_label }}
+                  {% if sched.administration_log %}
+                    · recorded {{ sched.administration_log.administered_at.strftime('%H:%M') }}
+                    {% if sched.administration_log.administered_by %}by {{ sched.administration_log.administered_by.full_name }}{% endif %}
+                  {% endif %}
+                </small>
+              </div>
+              {{ status_badge(sched.status_key, sched.status_label) }}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {{ empty_state('fa-mug-hot', 'Nothing scheduled today', 'There are no doses for this resident today.') }}
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-clock-rotate-left me-2"></i>Recent administration records</h2>
+          <p>Last 10 logged doses</p>
+        </div>
+      </div>
+      {% if logs %}
+        <div class="table-responsive">
+          <table class="table table-clean align-middle mb-0">
+            <thead><tr><th>When</th><th>Medicine</th><th>Status</th><th>By</th><th>Vitals / reason</th></tr></thead>
+            <tbody>
+              {% for log in logs %}
+                <tr>
+                  <td class="small text-nowrap">{{ log.administered_at.strftime('%d %b, %H:%M') }}</td>
+                  <td class="small">{{ log.schedule.medicine.name }} {{ log.schedule.prescription.dosage }}</td>
+                  <td>{{ status_badge(log.status) }}</td>
+                  <td class="small">{{ log.administered_by.full_name if log.administered_by else '—' }}</td>
+                  <td class="small text-muted">{{ log.vitals_text if log.vitals_recorded else (log.delay_reason or '—') }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No administration records yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="danger-zone">
+      <div>
+        <strong>Delete resident</strong>
+        <p class="small text-muted mb-0">Removes the profile, prescriptions, schedules and dose history permanently.</p>
+      </div>
+      <form method="post" action="{{ url_for('admin.resident_delete', resident_id=resident.id) }}"
+            data-confirm="Delete {{ resident.full_name }} ({{ resident.resident_code }}) and all linked prescriptions and dose records?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline-danger" type="submit"><i class="fa-regular fa-trash-can me-2"></i>Delete resident</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

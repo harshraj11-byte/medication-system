@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+{% block title %}Medicines{% endblock %}
+{% block page_title %}Medicine formulary{% endblock %}
+{% block page_subtitle %}{{ medicines|length }} medicine(s) defined for this home{% endblock %}
+
+{% block content %}
+<div class="panel mb-4">
+  <form class="filter-bar" method="get" action="{{ url_for('admin.medicines') }}">
+    <div class="filter-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search medicine or generic name…" aria-label="Search medicines">
+    </div>
+    <button class="btn btn-primary" type="submit">Search</button>
+    <a class="btn btn-light" href="{{ url_for('admin.medicines') }}">Reset</a>
+    <a class="btn btn-outline-primary ms-auto" href="{{ url_for('admin.medicine_new') }}"><i class="fa-solid fa-plus me-2"></i>Add medicine</a>
+  </form>
+</div>
+
+<div class="panel">
+  {% if medicines %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead>
+          <tr><th>Medicine</th><th>Form</th><th>Strength unit</th><th>Total stock</th><th>Batches</th><th>Instructions</th><th class="text-end">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for medicine in medicines %}
+            <tr>
+              <td>
+                <div class="table-person">
+                  <span class="med-icon"><i class="fa-solid fa-pills"></i></span>
+                  <div>
+                    <strong>{{ medicine.name }}</strong>
+                    <small>{{ medicine.generic_name or 'No generic name' }}</small>
+                  </div>
+                </div>
+              </td>
+              <td><span class="chip chip-neutral">{{ medicine.form|title }}</span></td>
+              <td>{{ medicine.unit }}</td>
+              <td>
+                <strong>{{ medicine.total_stock|round(0)|int }}</strong> {{ medicine.unit }}
+                {% if medicine.batches|selectattr('is_low_stock')|list %}
+                  <span class="pill pill-low ms-1"><i class="fa-solid fa-arrow-trend-down"></i>Low</span>
+                {% endif %}
+              </td>
+              <td>{{ medicine.batches|length }}</td>
+              <td class="small text-muted">{{ medicine.instructions or '—' }}</td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.medicine_edit', medicine_id=medicine.id) }}" title="Edit" aria-label="Edit {{ medicine.name }}">
+                    <i class="fa-solid fa-pen"></i>
+                  </a>
+                  <form method="post" action="{{ url_for('admin.medicine_delete', medicine_id=medicine.id) }}"
+                        data-confirm="Delete {{ medicine.name }}? Stock batches for this medicine will also be removed.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-icon-sm text-danger" type="submit" title="Delete" aria-label="Delete {{ medicine.name }}">
+                      <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-capsules', 'No medicines yet', 'Add medicines to the formulary before creating prescriptions.') }}
+  {% endif %}
+</div>
+{% endblock %}

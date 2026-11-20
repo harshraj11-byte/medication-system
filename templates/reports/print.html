@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Compliance report{% endblock %}
+{% block page_title %}Printable report{% endblock %}
+{% block page_subtitle %}Use Print → Save as PDF to archive this report{% endblock %}
+
+{% block content %}
+<div class="print-toolbar no-print">
+  <a class="btn btn-light" href="{{ url_for('reports.index', start=start.isoformat(), end=end.isoformat(), resident_id=resident_id or None) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to reports
+  </a>
+  <button class="btn btn-primary" type="button" data-print><i class="fa-solid fa-print me-2"></i>Print / Save as PDF</button>
+</div>
+
+<div class="print-sheet">
+  <header class="print-head">
+    <div>
+      <div class="print-brand"><i class="fa-solid fa-heart-pulse"></i> ElderMed</div>
+      <h1>Medication compliance report</h1>
+      <p>{{ start.strftime('%d %B %Y') }} to {{ end.strftime('%d %B %Y') }}{% if resident %} · {{ resident.full_name }} ({{ resident.resident_code }}){% else %} · All residents{% endif %}</p>
+    </div>
+    <div class="print-meta">
+      <span>Generated</span>
+      <strong>{{ generated_at.strftime('%d %b %Y, %H:%M') }}</strong>
+      <span>Prepared by</span>
+      <strong>{{ current_user.full_name }}</strong>
+    </div>
+  </header>
+
+  <section class="print-summary">
+    <div><span>Compliance</span><strong>{{ snapshot.rate }}%</strong></div>
+    <div><span>Given</span><strong>{{ snapshot.given }}</strong></div>
+    <div><span>Missed</span><strong>{{ snapshot.missed }}</strong></div>
+    <div><span>Overdue</span><strong>{{ snapshot.overdue }}</strong></div>
+    <div><span>Delayed</span><strong>{{ snapshot.delayed }}</strong></div>
+    <div><span>Doses due</span><strong>{{ snapshot.due }}</strong></div>
+  </section>
+
+  <section>
+    <h2>Resident summary</h2>
+    <table class="print-table">
+      <thead>
+        <tr><th>Resident</th><th>Code</th><th>Room</th><th>Caregiver</th><th>Given</th><th>Missed</th><th>Overdue</th><th>Delayed</th><th>Due</th><th>Compliance</th></tr>
+      </thead>
+      <tbody>
+        {% for row in per_resident %}
+          {% if row.total %}
+            <tr>
+              <td>{{ row.resident.full_name }}</td>
+              <td>{{ row.resident.resident_code }}</td>
+              <td>{{ row.resident.room_number }}</td>
+              <td>{{ row.resident.caregiver.full_name if row.resident.caregiver else 'Unassigned' }}</td>
+              <td>{{ row.given }}</td>
+              <td>{{ row.missed }}</td>
+              <td>{{ row.overdue }}</td>
+              <td>{{ row.delayed }}</td>
+              <td>{{ row.due }}</td>
+              <td>{{ row.rate }}%</td>
+            </tr>
+          {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Daily breakdown</h2>
+    <table class="print-table">
+      <thead><tr><th>Date</th><th>Given</th><th>Missed</th><th>Overdue</th><th>Delayed</th><th>Upcoming</th><th>Due</th><th>Compliance</th></tr></thead>
+      <tbody>
+        {% for row in daily %}
+          <tr>
+            <td>{{ row.label }}</td>
+            <td>{{ row.given }}</td>
+            <td>{{ row.missed }}</td>
+            <td>{{ row.overdue }}</td>
+            <td>{{ row.delayed }}</td>
+            <td>{{ row.pending }}</td>
+            <td>{{ row.due }}</td>
+            <td>{{ row.rate }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="print-foot">
+    <div><span>Charge nurse signature</span><div class="sign-line"></div></div>
+    <div><span>Administrator signature</span><div class="sign-line"></div></div>
+    <p>ElderMed · Generated from the medication administration audit trail. Confirmed doses are timestamped and attributed to a caregiver.</p>
+  </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/print.js') }}"></script>
+{% endblock %}

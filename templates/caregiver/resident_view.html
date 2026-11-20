@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status_badge, empty_state %}
+{% block title %}{{ resident.full_name }}{% endblock %}
+{% block page_title %}{{ resident.full_name }}{% endblock %}
+{% block page_subtitle %}Room {{ resident.room_number }} · {{ resident.resident_code }} · read-only care profile{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-xl-4">
+    <div class="panel mb-4">
+      <div class="profile-head">
+        <span class="avatar avatar-lg">{{ resident.full_name[:1]|upper }}</span>
+        <div>
+          <h2>{{ resident.full_name }}</h2>
+          <p>{{ resident.age }} yrs · {{ resident.gender }} · Room {{ resident.room_number }}</p>
+          <span class="pill {{ 'pill-active' if resident.is_active else 'pill-discontinued' }}">
+            <i class="fa-solid {{ 'fa-circle-check' if resident.is_active else 'fa-ban' }}"></i>{{ resident.status_label }}
+          </span>
+        </div>
+      </div>
+
+      <div class="profile-rows">
+        <div><span>Resident code</span><strong>{{ resident.resident_code }}</strong></div>
+        <div><span>Assigned caregiver</span><strong>{{ resident.caregiver.full_name if resident.caregiver else 'Unassigned' }}</strong></div>
+        <div><span>Last 7-day adherence</span><strong>{{ adherence.rate }}%</strong></div>
+        <div><span>Active orders</span><strong>{{ resident.active_prescriptions|length }}</strong></div>
+      </div>
+
+      <div class="allergy-box">
+        <h3><i class="fa-solid fa-triangle-exclamation"></i>Allergies</h3>
+        {% if resident.allergy_list %}
+          <div class="d-flex flex-wrap gap-2">
+            {% for allergy in resident.allergy_list %}<span class="chip chip-danger">{{ allergy }}</span>{% endfor %}
+          </div>
+        {% else %}
+          <p class="mb-0 text-muted small">None recorded.</p>
+        {% endif %}
+      </div>
+
+      {% if resident.emergency_contact_phone %}
+        <a class="btn btn-outline-danger w-100 mt-3" href="tel:{{ resident.emergency_contact_phone }}">
+          <i class="fa-solid fa-phone-volume me-2"></i>Call {{ resident.emergency_contact_name or 'emergency contact' }}
+        </a>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-notes-medical me-2"></i>Medical history</h2></div>
+      </div>
+      <p class="small text-muted mb-0">{{ resident.medical_history or 'No history recorded.' }}</p>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-prescription me-2"></i>Active prescriptions</h2>
+          <p>Dosages are locked for caregivers - contact the administrator or prescriber to change an order.</p>
+        </div>
+      </div>
+      {% if prescriptions %}
+        <div class="table-responsive">
+          <table class="table table-clean align-middle">
+            <thead>
+              <tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Timings</th><th>Doctor</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {% for pres in prescriptions %}
+                <tr>
+                  <td>
+                    <strong>{{ pres.medicine.name }}</strong>
+                    <small class="d-block text-muted">{{ pres.medicine.generic_name or '—' }}</small>
+                    {% if conflicts.get(pres.id) %}
+                      <span class="chip chip-danger mt-1"><i class="fa-solid fa-triangle-exclamation"></i>Allergy conflict</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ pres.dosage }}</td>
+                  <td>{{ pres.frequency_label }}</td>
+                  <td>
+                    {% if pres.frequency == 'as_needed' %}
+                      <span class="text-muted small">PRN</span>
+                    {% else %}
+                      {% for t in pres.effective_timings %}<span class="chip chip-neutral">{{ t }}</span>{% endfor %}
+                    {% endif %}
+                  </td>
+                  <td class="small text-muted">{{ pres.prescribing_doctor or '—' }}</td>
+                  <td>{{ status_badge(pres.status) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty_state('fa-prescription-bottle-medical', 'No prescriptions', 'No medication orders are on file for this resident.') }}
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-tablets me-2"></i>Today's doses</h2>
+          <p>{{ schedules|length }} scheduled · {{ adherence.rate }}% adherence over the last week</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('caregiver.doses', resident_code=resident.resident_code, shift='all') }}">Open board</a>
+      </div>
+      {% if schedules %}
+        <div class="dose-grid">
+          {% for sched in schedules %}
+            {% with interactive = True %}
+              {% include "caregiver/_dose_card.html" %}
+            {% endwith %}
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty_state('fa-mug-hot', 'Nothing due today', 'This resident has no doses scheduled for today.') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+  {% include "partials/_dose_modal.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/doses.js') }}"></script>
+{% endblock %}

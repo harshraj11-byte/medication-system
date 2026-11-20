@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit prescription' if prescription else 'New prescription' }}{% endblock %}
+{% block page_title %}{{ 'Edit prescription' if prescription else 'New prescription' }}{% endblock %}
+{% block page_subtitle %}{{ prescription.resident.full_name ~ ' · ' ~ prescription.medicine.name if prescription else 'Dose schedules are generated automatically' }}{% endblock %}
+
+{% block content %}
+{% set cur_resident = form.get('resident_id') or (selected_resident.id if selected_resident else (prescription.resident_id if prescription else resident_preselect)) %}
+{% set cur_medicine = form.get('medicine_id') or (selected_medicine.id if selected_medicine else (prescription.medicine_id if prescription else '')) %}
+{% set cur_frequency = form.get('frequency', prescription.frequency if prescription else 'once_daily') %}
+{% set cur_status = form.get('status', prescription.status if prescription else 'active') %}
+{% set start_value = form.get('start_date', (prescription.start_date.isoformat() if prescription else today.isoformat())) %}
+{% set end_value = form.get('end_date', (prescription.end_date.isoformat() if prescription else (today + timedelta(days=30)).isoformat())) %}
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <form method="post" class="panel" novalidate id="prescriptionForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-prescription me-2"></i>Medication order</h2>
+          <p>Schedules are generated for the course dates when you save</p>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="resident_id">Resident <span class="text-danger">*</span></label>
+          <select class="form-select" id="resident_id" name="resident_id" required>
+            <option value="">Select resident…</option>
+            {% for resident in residents %}
+              <option value="{{ resident.id }}"
+                      data-allergies="{{ resident.allergies or '' }}"
+                      data-name="{{ resident.full_name }}"
+                      {{ 'selected' if cur_resident|string == resident.id|string }}>
+                {{ resident.full_name }} · Room {{ resident.room_number }} ({{ resident.resident_code }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label" for="medicine_id">Medicine <span class="text-danger">*</span></label>
+          <select class="form-select" id="medicine_id" name="medicine_id" required>
+            <option value="">Select medicine…</option>
+            {% for medicine in medicines %}
+              <option value="{{ medicine.id }}"
+                      data-name="{{ medicine.name }}"
+                      data-generic="{{ medicine.generic_name or '' }}"
+                      data-form="{{ medicine.form }}"
+                      data-unit="{{ medicine.unit }}"
+                      {{ 'selected' if cur_medicine|string == medicine.id|string }}>
+                {{ medicine.name }}{% if medicine.generic_name %} ({{ medicine.generic_name }}){% endif %} · {{ medicine.form }} · {{ medicine.unit }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label" for="dosage">Dosage <span class="text-danger">*</span></label>
+          <input class="form-control" id="dosage" name="dosage" required
+                 value="{{ form.get('dosage', prescription.dosage if prescription else '') }}" placeholder="5 mg">
+          <div class="form-text">Number is used for stock deduction.</div>
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label" for="frequency">Frequency</label>
+          <select class="form-select" id="frequency" name="frequency">
+            {% for value, label in [('once_daily', 'Once daily'), ('twice_daily', 'Twice daily'), ('thrice_daily', 'Thrice daily'), ('as_needed', 'As needed (PRN)')] %}
+              <option value="{{ value }}" {{ 'selected' if cur_frequency == value }}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label" for="status">Status</label>
+          <select class="form-select" id="status" name="status">
+            {% for value in ['active', 'completed', 'discontinued'] %}
+              <option value="{{ value }}" {{ 'selected' if cur_status == value }}>{{ value|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Dose timings <span class="text-muted small">(24-hour; leave blank to use the frequency default)</span></label>
+          <div class="timing-grid" id="timingGrid">
+            {% for index in range(1, 5) %}
+              <div class="timing-field">
+                <span class="timing-label">Dose {{ index }}</span>
+                <input class="form-control" type="time" name="timing_{{ index }}"
+                       value="{{ form.get('timing_' ~ index, timings[index-1] if timings|length >= index else '') }}">
+              </div>
+            {% endfor %}
+          </div>
+          <div class="form-text" id="timingHint">Morning 08:00 · Afternoon 14:00 · Evening 20:00</div>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label" for="start_date">Start date <span class="text-danger">*</span></label>
+          <input class="form-control" id="start_date" name="start_date" type="date" required value="{{ start_value }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="end_date">End date <span class="text-danger">*</span></label>
+          <input class="form-control" id="end_date" name="end_date" type="date" required value="{{ end_value }}">
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label" for="prescribing_doctor">Prescribing doctor</label>
+          <input class="form-control" id="prescribing_doctor" name="prescribing_doctor"
+                 value="{{ form.get('prescribing_doctor', prescription.prescribing_doctor if prescription else '') or '' }}" placeholder="Dr. Priya Raman">
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label" for="special_instructions">Special instructions</label>
+          <input class="form-control" id="special_instructions" name="special_instructions"
+                 value="{{ form.get('special_instructions', prescription.special_instructions if prescription else '') or '' }}" placeholder="Check BP before the dose.">
+        </div>
+      </div>
+
+      <div class="allergy-warning" id="allergyWarning" hidden>
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div>
+          <strong>Allergy conflict detected</strong>
+          <p class="mb-2" id="allergyWarningText"></p>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="acknowledge_allergy" name="acknowledge_allergy"
+                   {{ 'checked' if form.get('acknowledge_allergy') == 'on' }}>
+            <label class="form-check-label small" for="acknowledge_allergy">
+              Clinical approval obtained - proceed with this order.
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {% if conflicts %}
+        <div class="alert alert-danger mt-3">
+          <strong>Recorded allergy conflict</strong>
+          <ul class="mb-0 small">
+            {% for conflict in conflicts %}<li>{{ conflict }}</li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      <div class="form-actions">
+        <a class="btn btn-light" href="{{ url_for('admin.prescriptions') }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">
+          <i class="fa-solid fa-floppy-disk me-2"></i>{{ 'Save changes' if prescription else 'Create &amp; schedule' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-wand-magic-sparkles me-2"></i>Schedule engine</h2></div>
+      </div>
+      <ul class="tip-list">
+        <li><i class="fa-solid fa-check"></i>Every dose slot is generated for each day of the course.</li>
+        <li><i class="fa-solid fa-check"></i>Custom timings override the frequency defaults.</li>
+        <li><i class="fa-solid fa-check"></i>Editing a course rebuilds only unactioned future doses - history is preserved.</li>
+        <li><i class="fa-solid fa-check"></i>PRN orders generate no fixed slots; they are given on demand.</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-shield-heart me-2"></i>Safety rules</h2></div>
+      </div>
+      <ul class="tip-list">
+        <li><i class="fa-solid fa-lock"></i>Caregivers cannot edit dosages - only administrators can change an order.</li>
+        <li><i class="fa-solid fa-triangle-exclamation"></i>Allergy matches block saving until overridden with justification.</li>
+        <li><i class="fa-solid fa-boxes-stacked"></i>Stock is deducted from the earliest-expiring batch on administration.</li>
+      </ul>
+    </div>
+
+    {% if prescription %}
+      <div class="panel mt-4">
+        <div class="panel-head">
+          <div><h2><i class="fa-solid fa-clock-rotate-left me-2"></i>Linked doses</h2></div>
+        </div>
+        <p class="small text-muted mb-0">{{ prescription.schedules|length }} dose slot(s) currently exist for this order.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/prescription.js') }}"></script>
+{% endblock %}

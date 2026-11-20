@@ -1,0 +1,98 @@
+{% from "partials/macros.html" import status_badge %}
+{% set key = sched.status_key %}
+{% set log = sched.administration_log %}
+<article class="dose-card status-{{ key }}" id="dose-{{ sched.id }}" data-schedule-id="{{ sched.id }}">
+  <div class="dose-top">
+    <span class="dose-time"><i class="fa-regular fa-clock"></i>{{ sched.scheduled_time|time12 }}</span>
+    {{ status_badge(key, sched.status_label) }}
+  </div>
+
+  <div class="dose-person">
+    <span class="avatar avatar-sm">{{ sched.resident.full_name[:1]|upper }}</span>
+    <div class="dose-person-text">
+      <a href="{{ url_for('caregiver.resident_view', resident_id=sched.resident.id) }}">{{ sched.resident.full_name }}</a>
+      <small>Room {{ sched.resident.room_number }} · {{ sched.resident.resident_code }}</small>
+    </div>
+  </div>
+
+  <div class="dose-med">
+    <span class="med-icon"><i class="fa-solid fa-pills"></i></span>
+    <div>
+      <strong>{{ sched.medicine.name }}</strong>
+      <small>{{ sched.prescription.dosage }} · {{ sched.medicine.form|title }}</small>
+    </div>
+  </div>
+
+  <div class="dose-flags">
+    {% if sched.requires_vitals %}
+      <span class="chip chip-cyan"><i class="fa-solid fa-heart-pulse"></i>Vitals required</span>
+    {% endif %}
+    {% if sched.resident.allergies and sched.resident.allergies|lower != 'none known' %}
+      <span class="chip chip-danger" title="Resident allergies: {{ sched.resident.allergies }}">
+        <i class="fa-solid fa-triangle-exclamation"></i>{{ sched.resident.allergies }}
+      </span>
+    {% endif %}
+  </div>
+
+  {% if sched.prescription.special_instructions %}
+    <p class="dose-note"><i class="fa-solid fa-circle-info"></i>{{ sched.prescription.special_instructions }}</p>
+  {% endif %}
+
+  {% if log %}
+    <div class="dose-log">
+      <i class="fa-solid fa-clipboard-check"></i>
+      <div>
+        <span>{{ log.status|title }} at {{ log.administered_at.strftime('%I:%M %p').lstrip('0') }}</span>
+        <small>
+          {% if log.administered_by %}{{ log.administered_by.full_name }}{% else %}Recorded{% endif %}
+          {% if log.vitals_recorded %} · {{ log.vitals_text }}{% endif %}
+          {% if log.delay_reason %} · {{ log.delay_reason }}{% endif %}
+        </small>
+        {% if log.caregiver_remarks %}<small class="dose-remark">“{{ log.caregiver_remarks }}”</small>{% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if interactive and sched.can_administer %}
+    <div class="dose-actions">
+      <button type="button" class="btn btn-sm btn-success"
+              data-dose-btn="given"
+              data-schedule="{{ sched.id }}"
+              data-resident="{{ sched.resident.full_name }}"
+              data-code="{{ sched.resident.resident_code }}"
+              data-room="{{ sched.resident.room_number }}"
+              data-medicine="{{ sched.medicine.name }}"
+              data-dosage="{{ sched.prescription.dosage }}"
+              data-time="{{ sched.scheduled_time|time12 }}"
+              data-vitals="{{ 1 if sched.requires_vitals else 0 }}">
+        <i class="fa-solid fa-check me-1"></i>Given
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-warning"
+              data-dose-btn="delayed"
+              data-schedule="{{ sched.id }}"
+              data-resident="{{ sched.resident.full_name }}"
+              data-code="{{ sched.resident.resident_code }}"
+              data-room="{{ sched.resident.room_number }}"
+              data-medicine="{{ sched.medicine.name }}"
+              data-dosage="{{ sched.prescription.dosage }}"
+              data-time="{{ sched.scheduled_time|time12 }}"
+              data-vitals="0">
+        <i class="fa-solid fa-clock-rotate-left me-1"></i>Delayed
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-danger"
+              data-dose-btn="missed"
+              data-schedule="{{ sched.id }}"
+              data-resident="{{ sched.resident.full_name }}"
+              data-code="{{ sched.resident.resident_code }}"
+              data-room="{{ sched.resident.room_number }}"
+              data-medicine="{{ sched.medicine.name }}"
+              data-dosage="{{ sched.prescription.dosage }}"
+              data-time="{{ sched.scheduled_time|time12 }}"
+              data-vitals="0">
+        <i class="fa-solid fa-ban me-1"></i>Missed
+      </button>
+    </div>
+  {% elif sched.status == 'given' and not log %}
+    <div class="dose-actions"><span class="text-muted small">Recorded earlier</span></div>
+  {% endif %}
+</article>

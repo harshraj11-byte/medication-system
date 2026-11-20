@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+{% block title %}Dose Board{% endblock %}
+{% block page_title %}Dose administration{% endblock %}
+{% block page_subtitle %}Record, delay or escalate every scheduled dose{% endblock %}
+
+{% block content %}
+<div class="panel mb-4">
+  <div class="board-toolbar">
+    <div class="date-nav">
+      <a class="btn btn-icon-sm" href="{{ url_for('caregiver.doses', date=prev_day.isoformat(), shift=shift, scope=scope, resident_code=resident_code or None) }}" aria-label="Previous day">
+        <i class="fa-solid fa-chevron-left"></i>
+      </a>
+      <form method="get" class="d-flex align-items-center gap-2" action="{{ url_for('caregiver.doses') }}">
+        <input type="hidden" name="shift" value="{{ shift }}">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        {% if resident_code %}<input type="hidden" name="resident_code" value="{{ resident_code }}">{% endif %}
+        <input type="date" class="form-control form-control-sm" name="date" value="{{ day.isoformat() }}" aria-label="Dose date" onchange="this.form.submit()">
+        <noscript><button class="btn btn-sm btn-primary" type="submit">Go</button></noscript>
+      </form>
+      <a class="btn btn-icon-sm" href="{{ url_for('caregiver.doses', date=next_day.isoformat(), shift=shift, scope=scope, resident_code=resident_code or None) }}" aria-label="Next day">
+        <i class="fa-solid fa-chevron-right"></i>
+      </a>
+      {% if day != today %}
+        <a class="btn btn-sm btn-light" href="{{ url_for('caregiver.doses', shift=shift, scope=scope, resident_code=resident_code or None) }}">Today</a>
+      {% endif %}
+    </div>
+
+    <div class="board-toolbar-right">
+      <div class="segmented" role="group" aria-label="Resident scope">
+        <a class="segmented-item {{ 'active' if scope == 'mine' }}" href="{{ url_for('caregiver.doses', date=day.isoformat(), shift=shift, scope='mine', resident_code=resident_code or None) }}">Mine</a>
+        <a class="segmented-item {{ 'active' if scope == 'all' }}" href="{{ url_for('caregiver.doses', date=day.isoformat(), shift=shift, scope='all', resident_code=resident_code or None) }}">All</a>
+      </div>
+      <a class="btn btn-sm btn-primary" href="{{ url_for('caregiver.scan') }}"><i class="fa-solid fa-qrcode me-1"></i>Scan</a>
+    </div>
+  </div>
+
+  <div class="shift-tabs" role="tablist">
+    {% for key, spec in shifts.items() %}
+      <a role="tab" class="shift-tab {{ 'active' if shift == key }}"
+         href="{{ url_for('caregiver.doses', date=day.isoformat(), shift=key, scope=scope, resident_code=resident_code or None) }}">
+        <i class="fa-solid {{ spec.icon }}"></i>
+        <span>{{ spec.label }}</span>
+        <small>{{ '%02d'|format(spec.start) }}:00–{{ '%02d'|format(spec.end) }}:00</small>
+        {% if key == current_shift_key %}<span class="now-dot" title="Current shift"></span>{% endif %}
+      </a>
+    {% endfor %}
+    <a role="tab" class="shift-tab {{ 'active' if shift == 'all' }}" href="{{ url_for('caregiver.doses', date=day.isoformat(), shift='all', scope=scope, resident_code=resident_code or None) }}">
+      <i class="fa-solid fa-layer-group"></i>
+      <span>Full day</span>
+      <small>All windows</small>
+    </a>
+  </div>
+
+  {% if resident %}
+    <div class="board-resident-filter">
+      <span class="chip chip-cyan"><i class="fa-solid fa-user-check"></i>Filtered: {{ resident.full_name }} · Room {{ resident.room_number }}</span>
+      <a class="link-quiet small" href="{{ url_for('caregiver.doses', date=day.isoformat(), shift=shift, scope=scope) }}">Clear filter</a>
+    </div>
+  {% elif resident_code %}
+    <div class="board-resident-filter">
+      <span class="chip chip-danger"><i class="fa-solid fa-user-xmark"></i>No resident matched "{{ resident_code }}"</span>
+      <a class="link-quiet small" href="{{ url_for('caregiver.doses', date=day.isoformat(), shift=shift, scope=scope) }}">Clear filter</a>
+    </div>
+  {% endif %}
+</div>
+
+<div class="board-stats">
+  <div class="board-stat"><span>Total doses</span><strong>{{ counts.total }}</strong></div>
+  <div class="board-stat stat-given"><span>Given</span><strong data-count="given">{{ counts.given }}</strong></div>
+  <div class="board-stat stat-pending"><span>Awaiting</span><strong data-count="pending">{{ counts.pending }}</strong></div>
+  <div class="board-stat stat-missed"><span>Missed</span><strong data-count="missed">{{ counts.missed }}</strong></div>
+  <div class="board-stat stat-overdue"><span>Overdue</span><strong data-count="overdue">{{ counts.overdue }}</strong></div>
+  <div class="board-stat stat-delayed"><span>Delayed</span><strong data-count="delayed">{{ counts.delayed }}</strong></div>
+  <div class="board-stat stat-rate"><span>Compliance</span><strong>{{ counts.rate }}%</strong></div>
+</div>
+
+<div class="legend">
+  <span class="legend-item"><i class="dot given"></i>Given</span>
+  <span class="legend-item"><i class="dot missed"></i>Missed</span>
+  <span class="legend-item"><i class="dot delayed"></i>Delayed</span>
+  <span class="legend-item"><i class="dot scheduled"></i>Upcoming</span>
+  <span class="legend-item"><i class="dot overdue"></i>Overdue</span>
+</div>
+
+{% if schedules %}
+  <div class="dose-grid dose-grid-wide">
+    {% for sched in schedules %}
+      {% with interactive = True %}
+        {% include "caregiver/_dose_card.html" %}
+      {% endwith %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="panel">
+    {{ empty_state('fa-clipboard-check', 'Nothing scheduled here', 'No doses match this date, shift and resident filter.') }}
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block modals %}
+  {% include "partials/_dose_modal.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/doses.js') }}"></script>
+{% endblock %}

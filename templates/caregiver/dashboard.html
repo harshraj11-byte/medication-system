@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import stat_card, empty_state %}
+{% block title %}My Shift{% endblock %}
+{% block page_title %}My shift{% endblock %}
+{% block page_subtitle %}{{ shift_label_text }} round · {{ today.strftime('%A, %d %B %Y') }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+  <div class="segmented" role="group" aria-label="Resident scope">
+    <a class="segmented-item {{ 'active' if scope == 'mine' }}" href="{{ url_for('caregiver.dashboard', scope='mine') }}">My residents</a>
+    <a class="segmented-item {{ 'active' if scope == 'all' }}" href="{{ url_for('caregiver.dashboard', scope='all') }}">All residents</a>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-light" href="{{ url_for('caregiver.scan') }}"><i class="fa-solid fa-qrcode me-2"></i>Scan resident</a>
+    <a class="btn btn-primary" href="{{ url_for('caregiver.doses') }}"><i class="fa-solid fa-tablets me-2"></i>Open dose board</a>
+  </div>
+</div>
+
+{% if overdue %}
+<div class="alert alert-danger d-flex align-items-start gap-3 shadow-sm" role="alert">
+  <i class="fa-solid fa-triangle-exclamation fa-lg mt-1"></i>
+  <div class="flex-grow-1">
+    <strong>{{ overdue|length }} overdue dose{{ '' if overdue|length == 1 else 's' }} need action.</strong>
+    <div class="small mt-1">
+      {% for s in overdue[:3] %}
+        {{ s.resident.full_name }} · {{ s.medicine.name }} · due {{ s.scheduled_time|time12 }} on {{ s.scheduled_date.strftime('%d %b') }}{{ ' · ' if not loop.last }}
+      {% endfor %}
+      {% if overdue|length > 3 %}and {{ overdue|length - 3 }} more{% endif %}
+    </div>
+  </div>
+  <a class="btn btn-sm btn-danger" href="{{ url_for('caregiver.doses', shift='all') }}">Review</a>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-1">
+  {{ stat_card('Doses this shift', counts.total, 'fa-tablets', 'navy', shift_spec.label ~ ' window', 'total') }}
+  {{ stat_card('Given', counts.given, 'fa-circle-check', 'green', 'Recorded with timestamp', 'given') }}
+  {{ stat_card('Awaiting', counts.pending, 'fa-hourglass-half', 'cyan', 'Still to be given', 'pending') }}
+  {{ stat_card('Missed / overdue', counts.missed + counts.overdue, 'fa-circle-xmark', 'red', counts.delayed ~ ' delayed', 'missed_total') }}
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-clipboard-list me-2"></i>{{ shift_label_text }} round</h2>
+          <p>{{ shift_spec.start }}:00 – {{ shift_spec.end }}:00 · {{ shift_schedules|length }} dose(s) in this window</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('caregiver.doses', shift=shift_key, date=today.isoformat(), scope=scope) }}">Open board <i class="fa-solid fa-arrow-right ms-1"></i></a>
+      </div>
+
+      {% if shift_schedules %}
+        <div class="dose-grid">
+          {% for sched in shift_schedules %}
+            {% with interactive = True %}
+              {% include "caregiver/_dose_card.html" %}
+            {% endwith %}
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty_state('fa-mug-hot', 'No doses in this window', 'Everything in the ' ~ shift_label_text|lower ~ ' window is clear. Check the full day on the dose board.') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-clock me-2"></i>Next dose</h2>
+          <p>Upcoming in this shift</p>
+        </div>
+      </div>
+      {% if upcoming %}
+        {% set nxt = upcoming[0] %}
+        <div class="next-dose">
+          <span class="next-dose-time">{{ nxt.scheduled_time|time12 }}</span>
+          <strong>{{ nxt.resident.full_name }}</strong>
+          <span class="text-muted small">Room {{ nxt.resident.room_number }} · {{ nxt.medicine.name }} {{ nxt.prescription.dosage }}</span>
+          <a class="btn btn-sm btn-outline-primary mt-3" href="{{ url_for('caregiver.doses', shift=shift_key, scope=scope) }}">
+            <i class="fa-solid fa-arrow-right me-1"></i>Go to dose
+          </a>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0 px-3 pb-3">No further doses scheduled in this shift.</p>
+      {% endif %}
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-right-left me-2"></i>Handover watch</h2>
+          <p>Last {{ handover.hours }} hours</p>
+        </div>
+      </div>
+      <div class="handover-mini">
+        <div class="handover-count">
+          <strong>{{ handover.unresolved|length }}</strong>
+          <span>unresolved</span>
+        </div>
+        <p class="small text-muted mb-2">Missed, delayed or overdue doses that the next shift must know about.</p>
+        <a class="btn btn-sm btn-light w-100" href="{{ url_for('reports.handover') }}">Open handover logbook</a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-bed-pulse me-2"></i>Your residents</h2>
+          <p>{{ my_residents|length }} resident(s) assigned</p>
+        </div>
+      </div>
+      <ul class="resident-list">
+        {% for resident in my_residents[:6] %}
+          <li>
+            <span class="avatar avatar-xs">{{ resident.full_name[:1]|upper }}</span>
+            <div>
+              <a href="{{ url_for('caregiver.resident_view', resident_id=resident.id) }}">{{ resident.full_name }}</a>
+              <small>Room {{ resident.room_number }} · {{ resident.active_prescriptions|length }} active order(s)</small>
+            </div>
+          </li>
+        {% else %}
+          <li class="text-muted small">No residents assigned to you yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+  {% include "partials/_dose_modal.html" %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/doses.js') }}"></script>
+{% endblock %}

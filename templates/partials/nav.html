@@ -1,0 +1,68 @@
+{% macro nav_links() %}
+  {% set endpoint = request.endpoint or '' %}
+  <nav class="sidebar-nav">
+    <span class="nav-section">Clinical</span>
+
+    {% if current_user.is_admin %}
+      <a class="side-link {{ 'active' if endpoint == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">
+        <i class="fa-solid fa-chart-pie"></i><span>Dashboard</span>
+      </a>
+    {% else %}
+      <a class="side-link {{ 'active' if endpoint == 'caregiver.dashboard' }}" href="{{ url_for('caregiver.dashboard') }}">
+        <i class="fa-solid fa-house-medical"></i><span>My Shift</span>
+      </a>
+    {% endif %}
+
+    <a class="side-link {{ 'active' if endpoint in ('caregiver.doses',) }}" href="{{ url_for('caregiver.doses') }}">
+      <i class="fa-solid fa-tablets"></i><span>Dose Board</span>
+      {% if nav_overdue %}<span class="side-badge bg-danger">{{ nav_overdue }}</span>{% endif %}
+    </a>
+
+    <a class="side-link {{ 'active' if endpoint == 'caregiver.scan' }}" href="{{ url_for('caregiver.scan') }}">
+      <i class="fa-solid fa-qrcode"></i><span>Scan Resident</span>
+    </a>
+
+    {% if current_user.is_admin %}
+      <span class="nav-section">Resident Care</span>
+      <a class="side-link {{ 'active' if endpoint.startswith('admin.resident') }}" href="{{ url_for('admin.residents') }}">
+        <i class="fa-solid fa-bed-pulse"></i><span>Residents</span>
+      </a>
+      <a class="side-link {{ 'active' if endpoint.startswith('admin.prescription') }}" href="{{ url_for('admin.prescriptions') }}">
+        <i class="fa-solid fa-prescription"></i><span>Prescriptions</span>
+      </a>
+      <a class="side-link {{ 'active' if endpoint.startswith('admin.medicine') }}" href="{{ url_for('admin.medicines') }}">
+        <i class="fa-solid fa-capsules"></i><span>Medicines</span>
+      </a>
+    {% endif %}
+
+    <span class="nav-section">Operations</span>
+    <a class="side-link {{ 'active' if endpoint.startswith('inventory.') }}" href="{{ url_for('inventory.index') }}">
+      <i class="fa-solid fa-boxes-stacked"></i><span>Inventory</span>
+      {% if nav_low_stock %}<span class="side-badge bg-warning text-dark">{{ nav_low_stock }}</span>{% endif %}
+    </a>
+    <a class="side-link {{ 'active' if endpoint == 'reports.index' or endpoint == 'reports.print_view' }}" href="{{ url_for('reports.index') }}">
+      <i class="fa-solid fa-file-medical"></i><span>Reports</span>
+    </a>
+    <a class="side-link {{ 'active' if endpoint == 'reports.handover' }}" href="{{ url_for('reports.handover') }}">
+      <i class="fa-solid fa-right-left"></i><span>Shift Handover</span>
+    </a>
+
+    {% if current_user.is_admin %}
+      <span class="nav-section">Administration</span>
+      <a class="side-link {{ 'active' if endpoint in ('admin.settings', 'admin.audit_logs') }}" href="{{ url_for('admin.settings') }}">
+        <i class="fa-solid fa-gear"></i><span>Settings &amp; Audit</span>
+      </a>
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-foot">
+    <div class="shift-chip">
+      <i class="fa-solid fa-user-nurse"></i>
+      <div>
+        <span class="shift-chip-label">On duty now</span>
+        <span class="shift-chip-value">{{ current_shift_key|title }} shift</span>
+      </div>
+    </div>
+    <p class="sidebar-note">ElderMed v1.0 · Demo build</p>
+  </div>
+{% endmacro %}

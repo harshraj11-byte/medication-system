@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status_badge, empty_state, stat_card %}
+{% block title %}Inventory{% endblock %}
+{% block page_title %}Inventory &amp; stock{% endblock %}
+{% block page_subtitle %}{{ summary.batches }} batch(es) tracked · stock decrements automatically on administration{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-1">
+  {{ stat_card('Stock batches', summary.batches, 'fa-boxes-stacked', 'navy', 'Across ' ~ medicines|length ~ ' medicines') }}
+  {{ stat_card('Low stock', summary.low, 'fa-arrow-trend-down', 'amber', 'At or below minimum') }}
+  {{ stat_card('Expiring ≤30 days', summary.expiring, 'fa-hourglass-end', 'cyan', 'Plan replacement') }}
+  {{ stat_card('Expired batches', summary.expired, 'fa-skull-crossbones', 'red', 'Quarantine and remove') }}
+</div>
+
+<div class="panel mb-4">
+  <div class="filter-bar">
+    <div class="segmented" role="group" aria-label="Stock filter">
+      {% for value, label in [('all', 'All batches'), ('low', 'Low stock'), ('expiring', 'Expiring'), ('expired', 'Expired'), ('out', 'Out of stock')] %}
+        <a class="segmented-item {{ 'active' if status == value }}"
+           href="{{ url_for('inventory.index', status=value, q=q or None) }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+    <form class="filter-search ms-auto" method="get" action="{{ url_for('inventory.index') }}">
+      <input type="hidden" name="status" value="{{ status }}">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search medicine, batch or supplier…" aria-label="Search stock">
+    </form>
+    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#restockModal">
+      <i class="fa-solid fa-plus me-2"></i>Restock entry
+    </button>
+  </div>
+  <div class="inventory-total">
+    <span><i class="fa-solid fa-sack-dollar"></i> Stock value (unexpired): <strong>{{ summary.value|money }}</strong></span>
+    <span class="text-muted small">Doses deduct from the earliest-expiring batch first (FEFO).</span>
+  </div>
+</div>
+
+<div class="panel">
+  {% if batches %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead>
+          <tr><th>Medicine</th><th>Batch</th><th>Quantity</th><th>Minimum</th><th>Expiry</th><th>Supplier</th><th>Unit cost</th><th>Status</th><th class="text-end">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for batch in batches %}
+            <tr class="{{ 'row-muted' if batch.is_expired }}">
+              <td>
+                <div class="table-person">
+                  <span class="med-icon"><i class="fa-solid fa-pills"></i></span>
+                  <div>
+                    <strong>{{ batch.medicine.name }}</strong>
+                    <small>{{ batch.medicine.generic_name or batch.medicine.form|title }}</small>
+                  </div>
+                </div>
+              </td>
+              <td><code class="small">{{ batch.batch_number }}</code></td>
+              <td>
+                <strong>{{ batch.current_quantity|round(0)|int }}</strong>
+                <small class="text-muted">{{ batch.medicine.unit }}</small>
+              </td>
+              <td class="small text-muted">{{ batch.min_threshold|round(0)|int }}</td>
+              <td class="small">
+                {{ batch.expiry_date.strftime('%d %b %Y') }}
+                {% if batch.is_expired %}
+                  <small class="d-block text-danger">{{ -batch.days_to_expiry }} day(s) ago</small>
+                {% elif batch.is_expiring_soon %}
+                  <small class="d-block text-warning">{{ batch.days_to_expiry }} day(s) left</small>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ batch.supplier_name or '—' }}</td>
+              <td class="small">{{ batch.unit_cost|money }}</td>
+              <td>{{ status_badge(batch.stock_status, batch.stock_label) }}</td>
+              <td>
+                <div class="table-actions">
+                  <button class="btn btn-icon-sm" type="button" title="Restock this medicine"
+                          data-restock-medicine="{{ batch.medicine_id }}" data-restock-batch="{{ batch.batch_number }}"
+                          data-restock-supplier="{{ batch.supplier_name or '' }}"
+                          data-restock-cost="{{ batch.unit_cost or 0 }}"
+                          data-bs-toggle="modal" data-bs-target="#restockModal">
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+                  {% if current_user.is_admin %}
+                    <button class="btn btn-icon-sm" type="button" title="Adjust batch" aria-label="Adjust batch"
+                            data-edit-batch
+                            data-id="{{ batch.id }}"
+                            data-action-url="{{ url_for('inventory.edit_batch', batch_id=batch.id) }}"
+                            data-medicine="{{ batch.medicine.name }}"
+                            data-batch="{{ batch.batch_number }}"
+                            data-quantity="{{ batch.current_quantity }}"
+                            data-threshold="{{ batch.min_threshold }}"
+                            data-expiry="{{ batch.expiry_date.isoformat() }}"
+                            data-supplier="{{ batch.supplier_name or '' }}"
+                            data-cost="{{ batch.unit_cost or 0 }}"
+                            data-bs-toggle="modal" data-bs-target="#editBatchModal">
+                      <i class="fa-solid fa-sliders"></i>
+                    </button>
+                    <form method="post" action="{{ url_for('inventory.delete_batch', batch_id=batch.id) }}"
+                          data-confirm="Remove batch {{ batch.batch_number }} of {{ batch.medicine.name }} from stock?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-icon-sm text-danger" type="submit" title="Delete batch" aria-label="Delete batch">
+                        <i class="fa-regular fa-trash-can"></i>
+                      </button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-box-open', 'No batches match', 'Change the filter or add stock with a restock entry.') }}
+  {% endif %}
+</div>
+
+<div class="modal fade" id="restockModal" tabindex="-1" aria-labelledby="restockModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('inventory.restock') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">Stock intake</span>
+            <h5 class="modal-title" id="restockModalTitle">Restock entry</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="restockMedicine">Medicine <span class="text-danger">*</span></label>
+              <select class="form-select" id="restockMedicine" name="medicine_id" required>
+                <option value="">Select medicine…</option>
+                {% for medicine in medicines %}
+                  <option value="{{ medicine.id }}" data-threshold="{{ medicine.batches[0].min_threshold if medicine.batches else 20 }}"
+                          data-supplier="{{ medicine.batches[0].supplier_name if medicine.batches else '' }}"
+                          data-cost="{{ medicine.batches[0].unit_cost if medicine.batches else 0 }}">
+                    {{ medicine.name }} · {{ medicine.form }} ({{ medicine.unit }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="restockQuantity">Quantity <span class="text-danger">*</span></label>
+              <input class="form-control" id="restockQuantity" name="quantity" type="number" min="0.01" step="0.01" required placeholder="500">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="restockExpiry">Expiry date <span class="text-danger">*</span></label>
+              <input class="form-control" id="restockExpiry" name="expiry_date" type="date" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="restockBatch">Batch number</label>
+              <input class="form-control" id="restockBatch" name="batch_number" placeholder="Leave blank to auto-generate">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="restockSupplier">Supplier</label>
+              <input class="form-control" id="restockSupplier" name="supplier_name" placeholder="MediSource Ltd">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="restockCost">Unit cost ($)</label>
+              <input class="form-control" id="restockCost" name="unit_cost" type="number" min="0" step="0.01" placeholder="0.00">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="restockThreshold">Minimum threshold</label>
+              <input class="form-control" id="restockThreshold" name="min_threshold" type="number" min="0" step="1" placeholder="100">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+              <div class="form-text mb-2">Adding to an existing batch number tops up that batch.</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" type="submit"><i class="fa-solid fa-boxes-packing me-2"></i>Add stock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if current_user.is_admin %}
+<div class="modal fade" id="editBatchModal" tabindex="-1" aria-labelledby="editBatchModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <form method="post" id="editBatchForm" action="#">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">Stock adjustment</span>
+            <h5 class="modal-title" id="editBatchModalTitle">Adjust batch</h5>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted" id="editBatchSummary"></p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="editQuantity">Current quantity</label>
+              <input class="form-control" id="editQuantity" name="current_quantity" type="number" min="0" step="0.01">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="editThreshold">Minimum threshold</label>
+              <input class="form-control" id="editThreshold" name="min_threshold" type="number" min="0" step="1">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="editExpiry">Expiry date</label>
+              <input class="form-control" id="editExpiry" name="expiry_date" type="date">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="editSupplier">Supplier</label>
+              <input class="form-control" id="editSupplier" name="supplier_name">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="editCost">Unit cost ($)</label>
+              <input class="form-control" id="editCost" name="unit_cost" type="number" min="0" step="0.01">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk me-2"></i>Save batch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/inventory.js') }}"></script>
+{% endblock %}

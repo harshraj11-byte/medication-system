@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bed badge · {{ resident.resident_code }}</title>
+  <style>
+    :root { --navy: #1e3a8a; --cyan: #0ea5e9; --ink: #0f172a; --muted: #64748b; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #eef2f7;
+      color: var(--ink);
+      padding: 32px 16px 64px;
+    }
+    .toolbar {
+      max-width: 820px;
+      margin: 0 auto 20px;
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .toolbar p { margin: 0; color: var(--muted); font-size: 13px; }
+    .toolbar .actions { display: flex; gap: 8px; }
+    .btn {
+      border: 1px solid #dbe3ec;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .sheet { max-width: 820px; margin: 0 auto; display: grid; gap: 18px; }
+    .badge {
+      background: #fff;
+      border-radius: 18px;
+      padding: 22px 24px;
+      display: grid;
+      grid-template-columns: 1fr 190px;
+      gap: 20px;
+      align-items: center;
+      border: 1px solid #dbe3ec;
+      box-shadow: 0 12px 30px -22px rgba(15, 23, 42, .5);
+      position: relative;
+      overflow: hidden;
+    }
+    .badge::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 8px;
+      background: linear-gradient(180deg, var(--navy), var(--cyan));
+    }
+    .badge-compact { grid-template-columns: 1fr 130px; max-width: 460px; }
+    .badge h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -.02em; }
+    .badge .code { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 15px; background: #eef4ff; color: var(--navy); padding: 4px 10px; border-radius: 999px; font-weight: 700; letter-spacing: .06em; }
+    .badge .room { font-size: 15px; color: var(--muted); margin: 10px 0 12px; }
+    .badge .room strong { color: var(--ink); }
+    .badge .allergy { font-size: 12px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+    .badge .allergy strong { text-transform: uppercase; letter-spacing: .08em; font-size: 10px; display: block; margin-bottom: 2px; }
+    .badge .qr { text-align: center; }
+    .badge .qr img { width: 100%; max-width: 165px; height: auto; }
+    .badge .qr span { display: block; font-size: 11px; color: var(--muted); margin-top: 6px; letter-spacing: .1em; text-transform: uppercase; }
+    .brandline { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+    .brandline i { font-style: normal; font-size: 15px; }
+    .footer-note { text-align: center; font-size: 11px; color: var(--muted); }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none; }
+      .sheet { max-width: none; }
+      .badge { box-shadow: none; break-inside: avoid; border-color: #cbd5e1; }
+      @page { margin: 14mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <p><strong>Printable badge</strong> · cut along the card edge and place in the bed holder or wristband sleeve.</p>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('admin.resident_detail', resident_id=resident.id) }}">Back to profile</a>
+      <a class="btn" href="{{ url_for('admin.resident_qr', resident_id=resident.id) }}" download="{{ resident.resident_code }}-qr.svg">Download QR</a>
+      <button class="btn btn-primary" type="button" onclick="window.print()">Print badge</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <article class="badge">
+      <div>
+        <div class="brandline"><i>❤</i> ElderMed · Resident badge</div>
+        <h1>{{ resident.full_name }}</h1>
+        <span class="code">{{ resident.resident_code }}</span>
+        <p class="room">Room <strong>{{ resident.room_number }}</strong> · {{ resident.age }} yrs · {{ resident.gender }}</p>
+        {% if resident.allergy_list %}
+          <div class="allergy"><strong>Allergies</strong>{{ resident.allergy_list|join(', ') }}</div>
+        {% endif %}
+      </div>
+      <div class="qr">
+        <img src="{{ qr_data_uri }}" alt="QR code for {{ resident.resident_code }}">
+        <span>Scan to open round</span>
+      </div>
+    </article>
+
+    <article class="badge badge-compact">
+      <div>
+        <div class="brandline"><i>❤</i> Wristband</div>
+        <h1 style="font-size:20px">{{ resident.full_name }}</h1>
+        <span class="code">{{ resident.resident_code }}</span>
+        <p class="room" style="margin-bottom:0">Room <strong>{{ resident.room_number }}</strong></p>
+      </div>
+      <div class="qr">
+        <img src="{{ qr_data_uri }}" alt="QR code for {{ resident.resident_code }}">
+      </div>
+    </article>
+
+    <p class="footer-note">ElderMed · Scan the QR at the bedside to filter the dose board for this resident.</p>
+  </div>
+</body>
+</html>

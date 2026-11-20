@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Scan Resident{% endblock %}
+{% block page_title %}Scan resident{% endblock %}
+{% block page_subtitle %}Point the camera at a bed badge or wristband QR code{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-camera me-2"></i>Camera scanner</h2>
+          <p>Works on this device's camera. Allow access when prompted.</p>
+        </div>
+      </div>
+      <div class="scanner-shell">
+        <div id="qrReader" class="qr-reader"></div>
+        <div id="scanOverlay" class="scan-overlay">
+          <i class="fa-solid fa-qrcode"></i>
+          <p>Camera preview appears here</p>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-3 flex-wrap">
+        <button class="btn btn-primary" id="startScan" type="button"><i class="fa-solid fa-video me-2"></i>Start camera</button>
+        <button class="btn btn-light" id="stopScan" type="button" hidden><i class="fa-solid fa-video-slash me-2"></i>Stop</button>
+        <span class="scan-status" id="scanStatus">Idle</span>
+      </div>
+      <p class="text-muted small mt-3 mb-0">
+        <i class="fa-solid fa-circle-info me-1"></i>
+        Browsers only allow camera access over <code>localhost</code> or HTTPS. The manual lookup works everywhere.
+      </p>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-keyboard me-2"></i>Manual lookup</h2>
+          <p>Type or paste the resident code from the badge</p>
+        </div>
+      </div>
+      <form method="get" action="{{ url_for('caregiver.doses') }}" class="d-flex gap-2 flex-wrap">
+        <input class="form-control" name="resident_code" id="scanCodeInput" placeholder="e.g. RES-101" aria-label="Resident code" required autocomplete="off">
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-magnifying-glass me-2"></i>Open board</button>
+      </form>
+      <div class="scan-hint">
+        <span class="chip chip-cyan"><i class="fa-solid fa-lightbulb"></i>Tip: the code is printed under the QR on each bed badge</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-bed-pulse me-2"></i>Residents on your round</h2>
+          <p>Tap a resident to jump straight to today's doses</p>
+        </div>
+      </div>
+      <ul class="resident-pick-grid">
+        {% for resident in residents %}
+          <li>
+            <a href="{{ url_for('caregiver.doses', resident_code=resident.resident_code, shift='all') }}">
+              <span class="avatar avatar-xs">{{ resident.full_name[:1]|upper }}</span>
+              <span>
+                <strong>{{ resident.full_name }}</strong>
+                <small>Room {{ resident.room_number }} · {{ resident.resident_code }}</small>
+              </span>
+              <i class="fa-solid fa-chevron-right"></i>
+            </a>
+          </li>
+        {% else %}
+          <li class="text-muted small">No residents on record.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/html5-qrcode.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/scan.js') }}"></script>
+{% endblock %}

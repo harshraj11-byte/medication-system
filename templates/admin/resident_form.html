@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit resident' if resident else 'Add resident' }}{% endblock %}
+{% block page_title %}{{ 'Edit resident' if resident else 'Add resident' }}{% endblock %}
+{% block page_subtitle %}{{ resident.full_name ~ ' · ' ~ resident.resident_code if resident else 'Create a new resident care profile' }}{% endblock %}
+
+{% block content %}
+{% set is_active_checked = (form.get('is_active') == 'on') if form else (resident.is_active if resident else True) %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <form method="post" class="panel" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-id-card me-2"></i>Resident identity</h2>
+          <p>Basic details as they appear on the bed badge and reports</p>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="resident_code">Resident ID / code <span class="text-danger">*</span></label>
+          <input class="form-control" id="resident_code" name="resident_code" required
+                 value="{{ form.get('resident_code', resident.resident_code if resident else '') }}" placeholder="RES-109">
+          <div class="form-text">Shown under the QR code.</div>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label" for="full_name">Full name <span class="text-danger">*</span></label>
+          <input class="form-control" id="full_name" name="full_name" required
+                 value="{{ form.get('full_name', resident.full_name if resident else '') }}" placeholder="Margaret Whitfield">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="age">Age <span class="text-danger">*</span></label>
+          <input class="form-control" id="age" name="age" type="number" min="1" max="120" required
+                 value="{{ form.get('age', resident.age if resident else '') }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="gender">Gender</label>
+          {% set gender_value = form.get('gender', resident.gender if resident else 'Female') %}
+          <select class="form-select" id="gender" name="gender">
+            {% for option in ['Female', 'Male', 'Other'] %}
+              <option value="{{ option }}" {{ 'selected' if gender_value == option }}>{{ option }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="room_number">Room number <span class="text-danger">*</span></label>
+          <input class="form-control" id="room_number" name="room_number" required
+                 value="{{ form.get('room_number', resident.room_number if resident else '') }}" placeholder="101-A">
+        </div>
+      </div>
+
+      <h3 class="section-label mt-4"><i class="fa-solid fa-triangle-exclamation me-2"></i>Clinical safety</h3>
+      <div class="mb-3">
+        <label class="form-label" for="allergies">Known allergies</label>
+        <textarea class="form-control" id="allergies" name="allergies" rows="2"
+                  placeholder="e.g. Penicillin, Sulfa drugs">{{ form.get('allergies', resident.allergies if resident else '') or '' }}</textarea>
+        <div class="form-text">Comma separated. These drive the allergy conflict warnings on prescriptions.</div>
+      </div>
+      <div class="mb-0">
+        <label class="form-label" for="medical_history">Medical history</label>
+        <textarea class="form-control" id="medical_history" name="medical_history" rows="3"
+                  placeholder="Conditions, mobility, cognitive notes…">{{ form.get('medical_history', resident.medical_history if resident else '') or '' }}</textarea>
+      </div>
+
+      <h3 class="section-label mt-4"><i class="fa-solid fa-address-book me-2"></i>Emergency contact</h3>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="emergency_contact_name">Contact name</label>
+          <input class="form-control" id="emergency_contact_name" name="emergency_contact_name"
+                 value="{{ form.get('emergency_contact_name', resident.emergency_contact_name if resident else '') or '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="emergency_contact_phone">Contact phone</label>
+          <input class="form-control" id="emergency_contact_phone" name="emergency_contact_phone"
+                 value="{{ form.get('emergency_contact_phone', resident.emergency_contact_phone if resident else '') or '' }}" placeholder="+1 415 555 0132">
+        </div>
+      </div>
+
+      <h3 class="section-label mt-4"><i class="fa-solid fa-user-nurse me-2"></i>Assignment</h3>
+      <div class="row g-3 align-items-end">
+        <div class="col-md-8">
+          <label class="form-label" for="assigned_caregiver_id">Assigned caregiver</label>
+          {% set selected_caregiver = form.get('assigned_caregiver_id', resident.assigned_caregiver_id if resident else '') %}
+          <select class="form-select" id="assigned_caregiver_id" name="assigned_caregiver_id">
+            <option value="">Unassigned</option>
+            {% for caregiver in caregivers %}
+              <option value="{{ caregiver.id }}" {{ 'selected' if selected_caregiver|string == caregiver.id|string }}>{{ caregiver.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="is_active" name="is_active" {{ 'checked' if is_active_checked }}>
+            <label class="form-check-label" for="is_active">Currently residing</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a class="btn btn-light" href="{{ url_for('admin.resident_detail', resident_id=resident.id) if resident else url_for('admin.residents') }}">Cancel</a>
+        <button class="btn btn-primary" type="submit">
+          <i class="fa-solid fa-floppy-disk me-2"></i>{{ 'Save changes' if resident else 'Create resident' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div><h2><i class="fa-solid fa-circle-info me-2"></i>Data quality tips</h2></div>
+      </div>
+      <ul class="tip-list">
+        <li><i class="fa-solid fa-check"></i>Record allergies in plain words (Penicillin, Sulfa, NSAIDs).</li>
+        <li><i class="fa-solid fa-check"></i>Keep the emergency phone reachable during rounds.</li>
+        <li><i class="fa-solid fa-check"></i>Room number appears on the dose board and handover sheet.</li>
+        <li><i class="fa-solid fa-check"></i>A resident code must be unique - it is embedded in the QR badge.</li>
+      </ul>
+    </div>
+
+    {% if resident %}
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2><i class="fa-solid fa-qrcode me-2"></i>Bed badge</h2></div>
+        </div>
+        <p class="small text-muted">Print a replacement badge for {{ resident.full_name }}.</p>
+        <a class="btn btn-light w-100" href="{{ url_for('admin.resident_badge', resident_id=resident.id) }}">
+          <i class="fa-solid fa-print me-2"></i>Open printable badge
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

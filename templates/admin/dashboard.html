@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import stat_card, status_badge, empty_state %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Medication overview{% endblock %}
+{% block page_subtitle %}Live floor status for {{ today.strftime('%A, %d %B %Y') }}{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-1">
+  {{ stat_card('Total residents', total_residents, 'fa-bed-pulse', 'navy', inactive_residents ~ ' discharged') }}
+  {{ stat_card("Today's compliance", snapshot.rate ~ '%', 'fa-chart-simple', 'green' if snapshot.rate >= 85 else 'amber', snapshot.given ~ ' of ' ~ snapshot.due ~ ' due doses') }}
+  {{ stat_card('Low stock batches', low_stock|length, 'fa-boxes-stacked', 'amber', expiring|length ~ ' expiring ≤30 days') }}
+  {{ stat_card('Pending doses', snapshot.pending, 'fa-hourglass-half', 'cyan', snapshot.given ~ ' given · ' ~ (snapshot.missed + snapshot.overdue) ~ ' missed') }}
+</div>
+
+{% if overdue %}
+<div class="alert alert-danger d-flex align-items-start gap-3 mt-3" role="alert">
+  <i class="fa-solid fa-triangle-exclamation fa-lg mt-1"></i>
+  <div class="flex-grow-1">
+    <strong>{{ overdue|length }} dose(s) are overdue across the floor.</strong>
+    <div class="small mt-1">
+      {% for s in overdue %}
+        {{ s.resident.full_name }} · {{ s.medicine.name }} · {{ s.scheduled_date.strftime('%d %b') }} {{ s.scheduled_time|time12 }}{{ ' · ' if not loop.last }}
+      {% endfor %}
+    </div>
+  </div>
+  <a class="btn btn-sm btn-danger" href="{{ url_for('caregiver.doses', shift='all') }}">Open dose board</a>
+</div>
+{% endif %}
+
+<div class="row g-4 mt-2">
+  <div class="col-xl-8">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-chart-line me-2"></i>7-day compliance trend</h2>
+          <p>Given doses as a percentage of doses due, per day</p>
+        </div>
+        <div class="panel-head-meta">
+          <span class="pill pill-given"><i class="fa-solid fa-circle-check"></i>Week {{ week.rate }}%</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart" aria-label="Seven day compliance trend" role="img"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-chart-pie me-2"></i>Today's adherence</h2>
+          <p>{{ snapshot.due }} dose(s) due so far</p>
+        </div>
+      </div>
+      <div class="donut-wrap">
+        <canvas id="donutChart" aria-label="Today's dose outcomes" role="img"></canvas>
+      </div>
+      <ul class="donut-legend">
+        <li><i class="dot given"></i>Given <strong>{{ donut.given }}</strong></li>
+        <li><i class="dot missed"></i>Missed / overdue <strong>{{ donut.missed }}</strong></li>
+        <li><i class="dot delayed"></i>Delayed <strong>{{ donut.delayed }}</strong></li>
+        <li><i class="dot scheduled"></i>Upcoming <strong>{{ donut.pending }}</strong></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-xl-5">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-clock me-2"></i>Next doses today</h2>
+          <p>{{ today_total }} dose(s) scheduled on the floor</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('caregiver.doses') }}">Board</a>
+      </div>
+      {% if upcoming %}
+        <ul class="timeline">
+          {% for sched in upcoming %}
+            <li class="timeline-item">
+              <span class="timeline-time">{{ sched.scheduled_time|time12 }}</span>
+              <div class="timeline-body">
+                <strong>{{ sched.resident.full_name }}</strong>
+                <small>{{ sched.medicine.name }} {{ sched.prescription.dosage }} · Room {{ sched.resident.room_number }}</small>
+              </div>
+              {% if sched.requires_vitals %}<span class="chip chip-cyan"><i class="fa-solid fa-heart-pulse"></i>Vitals</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {{ empty_state('fa-mug-hot', 'All clear', 'No further doses are scheduled for the rest of today.') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-triangle-exclamation me-2"></i>Stock alerts</h2>
+          <p>Restock before the next round</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('inventory.index', status='low') }}">Inventory</a>
+      </div>
+      {% if low_stock or expired %}
+        <ul class="alert-list">
+          {% for batch in low_stock[:4] %}
+            <li>
+              <div>
+                <strong>{{ batch.medicine.name }}</strong>
+                <small>Batch {{ batch.batch_number }} · minimum {{ batch.min_threshold|round(0)|int }} {{ batch.medicine.unit }}</small>
+              </div>
+              <span class="pill pill-low">{{ batch.current_quantity|round(0)|int }} left</span>
+            </li>
+          {% endfor %}
+          {% for batch in expired[:2] %}
+            <li>
+              <div>
+                <strong>{{ batch.medicine.name }}</strong>
+                <small>Batch {{ batch.batch_number }} · expired {{ batch.expiry_date.strftime('%d %b %Y') }}</small>
+              </div>
+              <span class="pill pill-expired">Expired</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {{ empty_state('fa-box-open', 'Stock healthy', 'No batches are below threshold or expired.') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-3">
+    <div class="panel h-100">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-list-check me-2"></i>Recent activity</h2>
+          <p>Latest dose records</p>
+        </div>
+      </div>
+      {% if recent_logs %}
+        <ul class="activity-list">
+          {% for log in recent_logs %}
+            <li>
+              {{ status_badge(log.status) }}
+              <div>
+                <strong>{{ log.schedule.resident.full_name }}</strong>
+                <small>{{ log.schedule.medicine.name }} · {{ log.administered_at.strftime('%d %b %H:%M') }}</small>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted small mb-0">No doses recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-12">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-shield-heart me-2"></i>Audit trail</h2>
+          <p>Most recent actions across the system</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('admin.audit_logs') }}">View all</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-clean align-middle mb-0">
+          <thead><tr><th>When</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for entry in recent_audit %}
+              <tr>
+                <td class="text-nowrap small text-muted">{{ entry.timestamp.strftime('%d %b, %H:%M') }}</td>
+                <td>{{ entry.actor }}</td>
+                <td><span class="chip chip-neutral">{{ entry.action }}</span></td>
+                <td class="small text-muted">{{ entry.details }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-muted small">No audit entries yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script type="application/json" id="trendData">{{ {'labels': trend_labels, 'rates': trend_rates}|tojson }}</script>
+<script type="application/json" id="donutData">{{ donut|tojson }}</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

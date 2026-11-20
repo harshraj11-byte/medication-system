@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status_badge, empty_state %}
+{% block title %}Prescriptions{% endblock %}
+{% block page_title %}Prescriptions{% endblock %}
+{% block page_subtitle %}{{ active_count }} active order(s) · {{ prescriptions|length }} shown{% endblock %}
+
+{% block content %}
+<div class="panel mb-4">
+  <form class="filter-bar" method="get" action="{{ url_for('admin.prescriptions') }}">
+    <div class="filter-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search resident or medicine…" aria-label="Search prescriptions">
+    </div>
+    <select class="form-select" name="status" aria-label="Status filter">
+      {% for option in ['active', 'completed', 'discontinued', 'all'] %}
+        <option value="{{ option }}" {{ 'selected' if status == option }}>{{ option|title }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Filter</button>
+    <a class="btn btn-light" href="{{ url_for('admin.prescriptions') }}">Reset</a>
+    <a class="btn btn-outline-primary ms-auto" href="{{ url_for('admin.prescription_new') }}"><i class="fa-solid fa-plus me-2"></i>New prescription</a>
+  </form>
+</div>
+
+<div class="panel">
+  {% if prescriptions %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead>
+          <tr><th>Resident</th><th>Medicine</th><th>Dosage</th><th>Frequency &amp; timings</th><th>Course</th><th>Status</th><th class="text-end">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for pres in prescriptions %}
+            <tr>
+              <td>
+                <div class="table-person">
+                  <span class="avatar avatar-xs">{{ pres.resident.full_name[:1]|upper }}</span>
+                  <div>
+                    <a href="{{ url_for('admin.resident_detail', resident_id=pres.resident.id) }}">{{ pres.resident.full_name }}</a>
+                    <small>Room {{ pres.resident.room_number }} · {{ pres.resident.resident_code }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <strong>{{ pres.medicine.name }}</strong>
+                <small class="d-block text-muted">{{ pres.medicine.form|title }} · {{ pres.medicine.unit }}</small>
+              </td>
+              <td>{{ pres.dosage }}</td>
+              <td>
+                <span class="small">{{ pres.frequency_label }}</span>
+                {% if pres.frequency != 'as_needed' %}
+                  <div class="d-flex flex-wrap gap-1 mt-1">
+                    {% for t in pres.effective_timings %}<span class="chip chip-neutral">{{ t }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+              </td>
+              <td class="small text-muted">
+                {{ pres.start_date.strftime('%d %b %y') }} → {{ pres.end_date.strftime('%d %b %y') }}
+                {% if pres.status == 'active' and pres.days_remaining >= 0 %}
+                  <span class="d-block">{{ pres.days_remaining }} day(s) left</span>
+                {% endif %}
+              </td>
+              <td>{{ status_badge(pres.status) }}</td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.prescription_edit', prescription_id=pres.id) }}" title="Edit prescription" aria-label="Edit prescription">
+                    <i class="fa-solid fa-pen"></i>
+                  </a>
+                  {% if pres.status == 'active' %}
+                    <form method="post" action="{{ url_for('admin.prescription_status', prescription_id=pres.id) }}"
+                          data-confirm="Discontinue {{ pres.medicine.name }} for {{ pres.resident.full_name }}? Future unactioned doses will be removed.">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="status" value="discontinued">
+                      <button class="btn btn-icon-sm text-warning" type="submit" title="Discontinue" aria-label="Discontinue prescription">
+                        <i class="fa-solid fa-ban"></i>
+                      </button>
+                    </form>
+                  {% else %}
+                    <form method="post" action="{{ url_for('admin.prescription_status', prescription_id=pres.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="status" value="active">
+                      <button class="btn btn-icon-sm text-success" type="submit" title="Re-activate" aria-label="Re-activate prescription">
+                        <i class="fa-solid fa-rotate-right"></i>
+                      </button>
+                    </form>
+                  {% endif %}
+                  <form method="post" action="{{ url_for('admin.prescription_delete', prescription_id=pres.id) }}"
+                        data-confirm="Delete this prescription and all of its dose history? This cannot be undone.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-icon-sm text-danger" type="submit" title="Delete" aria-label="Delete prescription">
+                      <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-prescription-bottle-medical', 'No prescriptions found', 'Adjust the filter or create a new medication order.') }}
+  {% endif %}
+</div>
+{% endblock %}
