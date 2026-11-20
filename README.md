@@ -194,4 +194,5 @@ Get-ChildItem .venv\Lib\site-packages\sqlalchemy -Recurse -Filter *.pyd |
 The app runs fully in pure-Python SQLAlchemy mode. If bcrypt is also unavailable, the app falls
 back to Werkzeug scrypt hashes automatically.
 #   m e d i c a t i o n - s y s t e m  
+ #   m e d - s y s t e m  
  
