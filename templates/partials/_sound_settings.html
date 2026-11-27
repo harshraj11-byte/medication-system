@@ -1,0 +1,23 @@
+<div class="sound-settings">
+  <div class="sound-settings-row">
+    <div>
+      <strong class="d-block">Dose alert sound</strong>
+      <small class="text-muted">Chime when a scheduled dose becomes due.</small>
+    </div>
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" role="switch"
+             data-sound-toggle aria-label="Enable dose alert sound" checked>
+    </div>
+  </div>
+
+  <label class="form-label small mt-3 mb-1 d-flex justify-content-between">
+    <span>Volume</span><span data-sound-volume-label>60%</span>
+  </label>
+  <input type="range" class="form-range" min="0" max="100" step="5" value="60"
+         data-sound-volume aria-label="Dose alert sound volume">
+
+  <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-2" data-sound-test>
+    <i class="fa-solid fa-play me-2"></i>Test notification sound
+  </button>
+  <p class="small text-muted mb-0 mt-2" data-sound-status>Click anywhere in the app to enable sound.</p>
+</div>

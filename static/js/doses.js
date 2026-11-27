@@ -198,6 +198,10 @@
           });
         }
         modal.hide();
+        if (window.ElderMedNotifications) {
+          // The dose now has an outcome, so stop its reminder immediately.
+          window.ElderMedNotifications.resolve(currentSchedule);
+        }
         window.ElderMed.toast(payload.message, payload.status === 'given' ? 'success' : 'warning');
       })
       .catch(function (error) {

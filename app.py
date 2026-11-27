@@ -27,12 +27,14 @@ def create_app(config_class=Config, seed=True):
     from blueprints.auth import auth_bp
     from blueprints.caregiver import caregiver_bp
     from blueprints.inventory import inventory_bp
+    from blueprints.notifications import notifications_bp
     from blueprints.reports import reports_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(caregiver_bp)
     app.register_blueprint(inventory_bp)
+    app.register_blueprint(notifications_bp)
     app.register_blueprint(reports_bp)
 
     register_cli(app)
