@@ -5,3 +5,4 @@ Werkzeug>=3.0
 SQLAlchemy>=2.0
 bcrypt>=4.1
 qrcode>=7.4
+gunicorn
