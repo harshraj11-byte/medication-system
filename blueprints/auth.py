@@ -1,4 +1,6 @@
 """Authentication: session login, logout and role aware redirects."""
+from datetime import datetime
+
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
@@ -44,12 +46,64 @@ def login():
 
         login_user(user, remember=remember)
         log_audit("LOGIN", f"{user.full_name} signed in as {user.role}.", user=user)
+
+        if user.must_change_password:
+            flash(
+                "This is a temporary password. Choose your own password to continue.",
+                "warning",
+            )
+            return redirect(url_for("auth.change_password"))
+
         flash(f"Welcome back, {user.full_name}.", "success")
 
         target = _safe_next(request.args.get("next"))
         return redirect(target or url_for("index"))
 
     return render_template("auth/login.html", username="")
+
+
+@auth_bp.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    """Force a new password after an administrator issues a temporary one."""
+    if request.method == "POST":
+        current_password = request.form.get("current_password") or ""
+        new_password = request.form.get("new_password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
+
+        errors = []
+        if not current_user.check_password(current_password):
+            errors.append("Your current password is not correct.")
+        if len(new_password) < 8:
+            errors.append("The new password must be at least 8 characters.")
+        if new_password != confirm_password:
+            errors.append("The new password and its confirmation do not match.")
+        if new_password and new_password == current_password:
+            errors.append("Choose a password different from the temporary one.")
+
+        if errors:
+            for message in errors:
+                flash(message, "danger")
+            return render_template(
+                "auth/change_password.html", temporary=current_user.must_change_password
+            )
+
+        current_user.set_password(new_password)
+        current_user.must_change_password = False
+        current_user.password_changed_at = datetime.now()
+        log_audit(
+            "PASSWORD_CHANGED",
+            f"{current_user.full_name} replaced the temporary password.",
+            user=current_user,
+            commit=False,
+        )
+        db.session.commit()
+        flash("Your password has been updated.", "success")
+        return redirect(url_for("index"))
+
+    return render_template(
+        "auth/change_password.html", temporary=current_user.must_change_password
+    )
 
 
 @auth_bp.route("/logout", methods=["POST", "GET"])

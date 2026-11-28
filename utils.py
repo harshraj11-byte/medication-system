@@ -6,13 +6,17 @@ from flask_login import current_user
 
 from extensions import db
 from models import (
+    ROLE_CAREGIVER,
     AdministrationLog,
+    AppSetting,
     AuditLog,
     Inventory,
     Medicine,
+    Notification,
     Prescription,
     Resident,
     Schedule,
+    User,
 )
 
 # Medicines that warrant a vitals check before administration.
@@ -104,6 +108,36 @@ def normalize_timings(values):
     return sorted(cleaned)
 
 
+def get_setting(key, default=None):
+    """Read a configurable operational setting, falling back to the given default."""
+    row = db.session.get(AppSetting, key)
+    return row.value if row else default
+
+
+def set_setting(key, value):
+    row = db.session.get(AppSetting, key)
+    if row is None:
+        row = AppSetting(key=key, value=str(value))
+        db.session.add(row)
+    else:
+        row.value = str(value)
+    return row
+
+
+def escalation_minutes():
+    """Minutes an emergency alert may stay unacknowledged before escalation (1-60)."""
+    from flask import current_app
+
+    raw = get_setting("emergency_escalation_minutes")
+    if raw is None:
+        raw = current_app.config.get("EMERGENCY_ESCALATION_MINUTES", 3)
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        value = 3
+    return max(1, min(value, 60))
+
+
 def current_shift(now=None):
     """Return the shift key that covers the current hour."""
     hour = (now or datetime.now()).hour
@@ -134,6 +168,28 @@ def in_shift(value, shift_key):
 # --------------------------------------------------------------------------- #
 # Audit trail
 # --------------------------------------------------------------------------- #
+def backfill_caregiver_codes():
+    """Give caregiver accounts that predate caregiver IDs a stable, unique CG-#### code."""
+    used = {
+        row.caregiver_code
+        for row in User.query.filter(User.caregiver_code.isnot(None)).all()
+        if row.caregiver_code
+    }
+    number = 1
+    changed = False
+    for caregiver in User.query.filter_by(role=ROLE_CAREGIVER).order_by(User.id.asc()).all():
+        if caregiver.caregiver_code:
+            continue
+        while f"CG-{number:04d}" in used:
+            number += 1
+        caregiver.caregiver_code = f"CG-{number:04d}"
+        used.add(caregiver.caregiver_code)
+        number += 1
+        changed = True
+    if changed:
+        db.session.commit()
+
+
 def log_audit(action, details="", user=None, commit=True):
     actor = user
     if actor is None:
@@ -494,6 +550,27 @@ def record_administration(
     if delay_reason:
         detail += f"; reason: {delay_reason}"
     log_audit(f"DOSE_{status.upper()}", detail, user=user, commit=False)
+
+    if status == "missed":
+        db.session.add(
+            Notification(
+                kind="missed_dose",
+                title="Missed dose",
+                message=(
+                    f"{resident.full_name} (Room {resident.room_number}) missed "
+                    f"{medicine.name} {schedule.prescription.dosage} due at "
+                    f"{time_label(schedule.scheduled_time)} on "
+                    f"{schedule.scheduled_date.strftime('%d %b %Y')}."
+                ),
+                priority="high",
+                resident_id=resident.id,
+                related_id=schedule.id,
+                link_url=(
+                    f"/caregiver/doses?date={schedule.scheduled_date.isoformat()}"
+                    f"&resident_id={resident.id}"
+                ),
+            )
+        )
 
     db.session.commit()
     return log, deducted

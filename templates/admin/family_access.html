@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Family access{% endblock %}
+{% block page_title %}Family access{% endblock %}
+{% block page_subtitle %}Resident-linked accounts for authorised family members{% endblock %}
+
+{% block content %}
+<div class="resident-callout info">
+  <i class="fa-solid fa-people-roof"></i>
+  <span>
+    Family members receive their own sign-in but <strong>no new resident profile</strong> is created.
+    Each account is linked to an existing resident record and can only open the residents you grant.
+    Residents themselves are never forced to use the application.
+  </span>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-5">
+    <section class="card h-100">
+      <div class="card-header bg-white">
+        <h2 class="h5 mb-1">Create a family account</h2>
+        <p class="text-muted small mb-0">Share the temporary password with them privately.</p>
+      </div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('admin.family_access_create') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="familyName">Full name</label>
+              <input class="form-control" id="familyName" name="full_name" required maxlength="120"
+                     placeholder="Daniel Whitfield">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="familyRelationship">Relationship</label>
+              <input class="form-control" id="familyRelationship" name="relationship_label"
+                     maxlength="60" placeholder="Son / Daughter / Spouse">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="familyUsername">Username</label>
+              <input class="form-control" id="familyUsername" name="username" required maxlength="80"
+                     autocomplete="off" placeholder="daniel.whitfield">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="familyEmail">Email</label>
+              <input class="form-control" id="familyEmail" name="email" type="email" required maxlength="120"
+                     placeholder="daniel@example.com">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="familyPhone">Phone (optional)</label>
+              <input class="form-control" id="familyPhone" name="phone" maxlength="30">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="familyPassword">Temporary password</label>
+              <input class="form-control" id="familyPassword" name="password" type="password"
+                     required minlength="8" autocomplete="new-password">
+              <small class="text-muted">At least 8 characters.</small>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="familyResident">Resident to monitor</label>
+              <select class="form-select" id="familyResident" name="resident_id" required>
+                <option value="">Select a resident…</option>
+                {% for resident in residents %}
+                  <option value="{{ resident.id }}">{{ resident.full_name }} · Room {{ resident.room_number }} ({{ resident.resident_code }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="familyUpload" name="can_upload" checked>
+                <label class="form-check-label" for="familyUpload">
+                  Allow this family member to upload prescription documents
+                </label>
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-primary w-100 mt-3" type="submit">
+            <i class="fa-solid fa-user-plus me-2"></i>Create family account
+          </button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-xl-7">
+    <section class="card h-100">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <div>
+          <h2 class="h5 mb-1">Family accounts</h2>
+          <p class="text-muted small mb-0">{{ families|length }} account(s)</p>
+        </div>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.prescription_documents') }}">
+          Review uploads
+        </a>
+      </div>
+      <div class="card-body">
+        {% if families %}
+          <div class="family-account-list">
+            {% for family in families %}
+              <article class="family-account">
+                <div class="family-account-head">
+                  <div>
+                    <strong>{{ family.full_name }}</strong>
+                    <span class="text-muted small d-block">
+                      {{ family.username }} · {{ family.email }}
+                      {% if family.phone %} · {{ family.phone }}{% endif %}
+                    </span>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="badge {{ 'bg-success' if family.is_active else 'bg-secondary' }}">
+                      {{ 'Active' if family.is_active else 'Deactivated' }}
+                    </span>
+                    <form method="post" action="{{ url_for('admin.family_access_toggle', user_id=family.id) }}"
+                          data-confirm="{{ 'Deactivate' if family.is_active else 'Reactivate' }} this family account?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-sm btn-outline-secondary" type="submit">
+                        {{ 'Deactivate' if family.is_active else 'Reactivate' }}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                {% if family.resident_grants %}
+                  <table class="table table-sm align-middle mb-3">
+                    <thead>
+                      <tr><th>Resident</th><th>Relationship</th><th>Upload</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                      {% for grant in family.resident_grants %}
+                        <tr>
+                          <td>
+                            <strong>{{ grant.resident.full_name }}</strong>
+                            <small class="d-block text-muted">Room {{ grant.resident.room_number }} · {{ grant.resident.resident_code }}</small>
+                          </td>
+                          <td>{{ grant.relationship_label }}</td>
+                          <td>
+                            <form method="post" action="{{ url_for('admin.family_access_upload_permission', grant_id=grant.id) }}">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                              <button class="btn btn-sm {{ 'btn-success' if grant.can_upload else 'btn-outline-secondary' }}" type="submit"
+                                      title="Toggle prescription upload permission">
+                                {{ 'Allowed' if grant.can_upload else 'Blocked' }}
+                              </button>
+                            </form>
+                          </td>
+                          <td class="text-end">
+                            <a class="btn btn-sm btn-light" href="{{ url_for('resident.dashboard', resident_id=grant.resident.id) }}">
+                              View
+                            </a>
+                            <form method="post" class="d-inline"
+                                  action="{{ url_for('admin.family_access_revoke', grant_id=grant.id) }}"
+                                  data-confirm="Revoke {{ family.full_name }}'s access to {{ grant.resident.full_name }}?">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                              <button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button>
+                            </form>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                {% else %}
+                  <p class="text-muted small">No resident access granted yet.</p>
+                {% endif %}
+
+                <form method="post" action="{{ url_for('admin.family_access_grant', user_id=family.id) }}"
+                      class="family-grant-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <select class="form-select form-select-sm" name="resident_id" required aria-label="Resident to add">
+                    <option value="">Add access to another resident…</option>
+                    {% for resident in residents %}
+                      <option value="{{ resident.id }}">{{ resident.full_name }} · Room {{ resident.room_number }}</option>
+                    {% endfor %}
+                  </select>
+                  <input class="form-control form-control-sm" name="relationship_label" maxlength="60"
+                         placeholder="Relationship" aria-label="Relationship">
+                  <label class="family-grant-upload">
+                    <input class="form-check-input" type="checkbox" name="can_upload" checked> Upload
+                  </label>
+                  <button class="btn btn-sm btn-primary" type="submit">Grant</button>
+                </form>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="resident-empty compact">
+            <i class="fa-solid fa-people-roof"></i>
+            <strong>No family accounts yet</strong>
+            <span>Create the first account with the form on the left.</span>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

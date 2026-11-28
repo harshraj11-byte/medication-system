@@ -91,10 +91,46 @@
       <div class="panel-head">
         <div>
           <h2><i class="fa-solid fa-bell me-2"></i>Alert sound</h2>
-          <p>Dose reminders on this device</p>
+          <p>Dose + emergency alerts on this device</p>
         </div>
       </div>
       {% include "partials/_sound_settings.html" %}
+    </div>
+
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-tower-broadcast me-2"></i>Emergency escalation</h2>
+          <p>Unacknowledged resident calls</p>
+        </div>
+      </div>
+      <p class="small text-muted">
+        If the assigned caregiver does not acknowledge an emergency alert in time, it is
+        escalated to the administrator and stays visible to authorised staff.
+      </p>
+      <form method="post" action="{{ url_for('admin.escalation_setting') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label small" for="escalationMinutes">Escalate after (minutes)</label>
+        <div class="input-group mb-2">
+          <input class="form-control" id="escalationMinutes" name="escalation_minutes"
+                 type="number" min="1" max="60" required value="{{ escalation_minutes }}">
+          <button class="btn btn-primary" type="submit">Save</button>
+        </div>
+        <small class="text-muted">Between 1 and 60 minutes. Applies to new and pending alerts.</small>
+      </form>
+      <div class="cred-row mt-3"><span>Family accounts</span><strong>{{ family_count }}</strong></div>
+      <div class="cred-row"><span>Uploads awaiting review</span><strong>{{ pending_documents }}</strong></div>
+      <div class="d-grid gap-2 mt-3">
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.caregivers') }}">
+          <i class="fa-solid fa-user-nurse me-2"></i>Manage caregiver accounts
+        </a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.family_access') }}">
+          <i class="fa-solid fa-people-roof me-2"></i>Manage family access
+        </a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.prescription_documents') }}">
+          <i class="fa-solid fa-file-arrow-up me-2"></i>Review prescription uploads
+        </a>
+      </div>
     </div>
 
     <div class="panel mb-4 demo-panel">
@@ -106,7 +142,8 @@
       </div>
       <p class="small text-muted">
         Rebuilds residents, medicines, prescriptions, 7 days of dose history and the stock
-        situation. Your staff accounts are recreated with the standard demo credentials.
+        situation. Staff and linked family demo accounts are recreated with the standard demo
+        credentials; uploaded prescription files are cleared.
       </p>
       <ul class="tip-list small">
         <li><i class="fa-solid fa-check"></i>8 residents across 7 rooms</li>
@@ -129,6 +166,8 @@
       </div>
       <div class="cred-row"><span>Administrator</span><code>admin / Admin@123</code></div>
       <div class="cred-row"><span>Caregiver</span><code>caregiver1 / Care@123</code></div>
+      <div class="cred-row"><span>Family (Margaret)</span><code>family1 / Family@123</code></div>
+      <div class="cred-row"><span>Family (Harold)</span><code>family2 / Family@123</code></div>
       <p class="small text-muted mb-0 mt-3">Passwords are stored as Werkzeug bcrypt hashes.</p>
     </div>
 

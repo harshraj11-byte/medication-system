@@ -17,3 +17,22 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_DURATION = timedelta(days=3)
     JSON_SORT_KEYS = False
+
+    # Prescription documents are stored outside static/ and served only through
+    # authorised routes. Uploads are capped and validated by content signature.
+    PRESCRIPTION_UPLOAD_FOLDER = os.environ.get(
+        "PRESCRIPTION_UPLOAD_FOLDER", os.path.join(BASE_DIR, "instance", "prescription_uploads")
+    )
+    PRESCRIPTION_MAX_BYTES = 10 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 12 * 1024 * 1024
+
+    # Acknowledgement documents for government scheme applications (optional
+    # uploads). Stored outside static/ and served only through an authorised route.
+    SCHEME_UPLOAD_FOLDER = os.environ.get(
+        "SCHEME_UPLOAD_FOLDER", os.path.join(BASE_DIR, "instance", "scheme_uploads")
+    )
+    SCHEME_MAX_BYTES = 5 * 1024 * 1024
+
+    # Emergency safety defaults (overridable from Admin > Settings).
+    EMERGENCY_ESCALATION_MINUTES = int(os.environ.get("EMERGENCY_ESCALATION_MINUTES", "3"))
+    EMERGENCY_DUPLICATE_WINDOW_SECONDS = int(os.environ.get("EMERGENCY_DUPLICATE_WINDOW_SECONDS", "120"))

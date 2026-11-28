@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+{% block title %}Caregiver accounts{% endblock %}
+{% block page_title %}User management{% endblock %}
+{% block page_subtitle %}Create and manage caregiver logins for new joinees{% endblock %}
+
+{% block content %}
+<div class="resident-callout info">
+  <i class="fa-solid fa-user-shield"></i>
+  <span>
+    Only administrators can create caregiver logins. Each new caregiver gets a unique
+    <strong>Caregiver ID</strong>, a username and a <strong>temporary password</strong> that must be
+    changed at first sign-in. Caregivers cannot register themselves.
+  </span>
+</div>
+
+<div class="panel mb-4">
+  <form class="filter-bar" method="get" action="{{ url_for('admin.caregivers') }}">
+    <div class="filter-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}"
+             placeholder="Search name, Caregiver ID, username or phone…" aria-label="Search caregivers">
+    </div>
+    <select class="form-select" name="status" aria-label="Status filter">
+      <option value="all" {{ 'selected' if status == 'all' }}>All accounts ({{ total }})</option>
+      <option value="active" {{ 'selected' if status == 'active' }}>Active only ({{ active_count }})</option>
+      <option value="inactive" {{ 'selected' if status == 'inactive' }}>Deactivated only ({{ total - active_count }})</option>
+    </select>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter me-2"></i>Apply</button>
+    <a class="btn btn-light" href="{{ url_for('admin.caregivers') }}">Reset</a>
+    <a class="btn btn-outline-primary ms-auto" href="{{ url_for('admin.caregiver_new') }}">
+      <i class="fa-solid fa-user-plus me-2"></i>Add New Caregiver
+    </a>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2><i class="fa-solid fa-user-nurse me-2"></i>Caregiver accounts</h2>
+      <p>{{ caregivers|length }} account(s) shown · next Caregiver ID <code>{{ next_code }}</code></p>
+    </div>
+  </div>
+
+  {% if caregivers %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Caregiver ID</th>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Phone</th>
+            <th>Joining date</th>
+            <th>Assigned residents</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for caregiver in caregivers %}
+            <tr>
+              <td><code>{{ caregiver.display_code }}</code></td>
+              <td>
+                <div class="table-person">
+                  <span class="avatar avatar-xs">{{ caregiver.initials }}</span>
+                  <div>
+                    <a href="{{ url_for('admin.caregiver_detail', user_id=caregiver.id) }}">{{ caregiver.full_name }}</a>
+                    {% if caregiver.must_change_password %}
+                      <small class="text-warning">Temporary password not yet changed</small>
+                    {% else %}
+                      <small>{{ caregiver.email }}</small>
+                    {% endif %}
+                  </div>
+                </div>
+              </td>
+              <td><code>{{ caregiver.username }}</code></td>
+              <td class="small">{{ caregiver.phone or '—' }}</td>
+              <td class="small text-nowrap">{{ caregiver.joining_date|nice_date }}</td>
+              <td>
+                {% if caregiver.assigned_residents %}
+                  <div class="d-flex flex-wrap gap-1">
+                    {% for resident in caregiver.assigned_residents[:2] %}
+                      <span class="chip chip-neutral">{{ resident.full_name }}</span>
+                    {% endfor %}
+                    {% if caregiver.assigned_residents|length > 2 %}
+                      <span class="chip chip-neutral">+{{ caregiver.assigned_residents|length - 2 }}</span>
+                    {% endif %}
+                  </div>
+                {% else %}
+                  <span class="text-muted small">No residents assigned</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="pill {{ 'pill-given' if caregiver.is_active else 'pill-missed' }}">
+                  <i class="fa-solid {{ 'fa-circle-check' if caregiver.is_active else 'fa-circle-xmark' }}"></i>
+                  {{ 'Active' if caregiver.is_active else 'Inactive' }}
+                </span>
+              </td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.caregiver_detail', user_id=caregiver.id) }}"
+                     title="View profile" aria-label="View {{ caregiver.full_name }}">
+                    <i class="fa-regular fa-eye"></i>
+                  </a>
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.caregiver_detail', user_id=caregiver.id) }}#assign-residents"
+                     title="Assign residents" aria-label="Assign residents to {{ caregiver.full_name }}">
+                    <i class="fa-solid fa-bed-pulse"></i>
+                  </a>
+                  <a class="btn btn-icon-sm" href="{{ url_for('admin.caregiver_edit', user_id=caregiver.id) }}"
+                     title="Edit details" aria-label="Edit {{ caregiver.full_name }}">
+                    <i class="fa-solid fa-pen"></i>
+                  </a>
+                  <form method="post" action="{{ url_for('admin.caregiver_reset_password', user_id=caregiver.id) }}"
+                        data-confirm="Issue a new temporary password for {{ caregiver.full_name }}? Their current password stops working immediately.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-icon-sm" type="submit" title="Reset password"
+                            aria-label="Reset password for {{ caregiver.full_name }}">
+                      <i class="fa-solid fa-key"></i>
+                    </button>
+                  </form>
+                  <form method="post" action="{{ url_for('admin.caregiver_toggle', user_id=caregiver.id) }}"
+                        data-confirm="{{ 'Deactivate' if caregiver.is_active else 'Activate' }} {{ caregiver.full_name }}'s login?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="return_to" value="list">
+                    <button class="btn btn-icon-sm {{ 'text-danger' if caregiver.is_active }}"
+                            type="submit"
+                            title="{{ 'Deactivate account' if caregiver.is_active else 'Activate account' }}"
+                            aria-label="{{ 'Deactivate' if caregiver.is_active else 'Activate' }} {{ caregiver.full_name }}">
+                      <i class="fa-solid {{ 'fa-user-slash' if caregiver.is_active else 'fa-user-check' }}"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-user-nurse', 'No caregiver accounts found',
+        'Add the first caregiver login, or clear the search filters to see existing accounts.') }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+
+{% block title %}My scheme applications · {{ resident.full_name }}{% endblock %}
+{% block page_title %}My scheme applications{% endblock %}
+{% block page_subtitle %}{{ resident.full_name }} · your own record of what was submitted{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<div class="resident-page-head">
+  <a class="btn btn-light" href="{{ url_for('schemes.index', resident_id=resident.id) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to schemes
+  </a>
+  <div class="resident-page-head-text">
+    <h2>Track scheme applications</h2>
+    <p>Record what was submitted and update the progress yourself.</p>
+  </div>
+  {% if residents|length > 1 %}
+    <form class="scheme-resident-switch" method="get" action="{{ url_for('schemes.applications') }}">
+      <label class="form-label" for="applicationResident">Viewing applications for</label>
+      <select class="form-select" id="applicationResident" name="resident_id" onchange="this.form.submit()">
+        {% for option in residents %}
+          <option value="{{ option.id }}" {{ 'selected' if option.id == resident.id }}>
+            {{ option.full_name }} · Room {{ option.room_number }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  {% endif %}
+</div>
+
+<div class="resident-callout info">
+  <i class="fa-solid fa-circle-info"></i>
+  <span>
+    ElderMed does not connect to government portals, so it cannot show a live application status.
+    The statuses here are the ones you or your family record. Always check the official website or
+    acknowledgement receipt for the department's own decision.
+  </span>
+</div>
+
+<section class="resident-summary-grid compact" aria-label="Application summary">
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-blue"><i class="fa-solid fa-folder-open"></i></span>
+    <strong>{{ rows|length }}</strong>
+    <span>Applications recorded</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-amber"><i class="fa-solid fa-hourglass-half"></i></span>
+    <strong>{{ applied_count }}</strong>
+    <span>In progress or submitted</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-green"><i class="fa-solid fa-circle-check"></i></span>
+    <strong>{{ approved_count }}</strong>
+    <span>Approved</span>
+  </article>
+</section>
+
+<div class="scheme-detail-columns">
+  <div class="scheme-detail-main">
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div>
+          <h3>Recorded applications</h3>
+          <p>Only {{ resident.full_name }}'s applications appear here</p>
+        </div>
+        <span class="chip chip-neutral">{{ rows|length }} record(s)</span>
+      </div>
+
+      {% if rows %}
+        <div class="table-responsive">
+          <table class="resident-table scheme-app-table">
+            <thead>
+              <tr>
+                <th>Scheme</th>
+                <th>Status</th>
+                <th>Reference</th>
+                <th>Date</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td>
+                    <strong>{{ row.scheme.name }}</strong>
+                    {% if row.remarks %}<small class="resident-table-note">{{ row.remarks }}</small>{% endif %}
+                    {% if row.has_document %}
+                      <small class="resident-table-note">
+                        <i class="fa-solid fa-paperclip me-1"></i>
+                        <a href="{{ url_for('schemes.download_acknowledgement', application_id=row.id) }}"
+                           target="_blank" rel="noopener">{{ row.acknowledgement_filename }}</a>
+                        ({{ row.size_label }})
+                      </small>
+                    {% endif %}
+                  </td>
+                  <td><span class="status-pill status-{{ row.status_tone }}">{{ row.status_label }}</span></td>
+                  <td>{{ row.reference_number or '—' }}</td>
+                  <td class="text-nowrap">{{ row.application_date|nice_date }}</td>
+                  <td>
+                    <div class="table-actions">
+                      <a class="btn btn-icon-sm" title="Update this application"
+                         aria-label="Update {{ row.scheme.name }}"
+                         href="{{ url_for('schemes.applications', resident_id=resident.id, edit=row.id) }}#applicationForm">
+                        <i class="fa-solid fa-pen"></i>
+                      </a>
+                      <a class="btn btn-icon-sm" title="Open scheme details"
+                         aria-label="Open {{ row.scheme.name }}"
+                         href="{{ url_for('schemes.detail', slug=row.scheme.slug, resident_id=resident.id) }}">
+                        <i class="fa-solid fa-eye"></i>
+                      </a>
+                      <form method="post" action="{{ url_for('schemes.delete_application', application_id=row.id) }}"
+                            data-confirm="Remove this recorded application? The acknowledgement file is deleted too.">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-icon-sm text-danger" type="submit" title="Remove record"
+                                aria-label="Remove {{ row.scheme.name }} record">
+                          <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty_state('fa-folder-open', 'No applications recorded yet',
+            'Once an application is submitted on a government portal, save the reference number here to track it.') }}
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="scheme-detail-side">
+    <section class="resident-card" id="applicationForm">
+      <div class="resident-card-head">
+        <div>
+          <h3>{{ 'Update application' if edit_row else 'Add an application' }}</h3>
+          <p>Saved against {{ resident.full_name }}'s record</p>
+        </div>
+        {% if edit_row %}
+          <a class="link-quiet small" href="{{ url_for('schemes.applications', resident_id=resident.id) }}">Cancel</a>
+        {% endif %}
+      </div>
+
+      <form method="post" action="{{ url_for('schemes.save_application') }}" enctype="multipart/form-data" class="resident-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="resident_id" value="{{ resident.id }}">
+        <input type="hidden" name="next" value="{{ url_for('schemes.applications', resident_id=resident.id) }}">
+
+        <label class="form-label" for="applicationScheme">Scheme</label>
+        <select class="form-select" id="applicationScheme" name="scheme_id" required>
+          {% for scheme in schemes %}
+            <option value="{{ scheme.id }}" {{ 'selected' if edit_row and edit_row.scheme_id == scheme.id }}>
+              {{ scheme.name }}
+            </option>
+          {% endfor %}
+        </select>
+
+        <label class="form-label mt-3" for="applicationStatus">Status</label>
+        <select class="form-select" id="applicationStatus" name="status">
+          {% for key, meta in statuses.items() %}
+            <option value="{{ key }}" {{ 'selected' if edit_row and edit_row.status == key }}>{{ meta[0] }}</option>
+          {% endfor %}
+        </select>
+
+        <label class="form-label mt-3" for="applicationReference">Application reference number</label>
+        <input class="form-control" id="applicationReference" name="reference_number" maxlength="80"
+               value="{{ edit_row.reference_number if edit_row else '' }}"
+               placeholder="As printed on the acknowledgement">
+
+        <label class="form-label mt-3" for="applicationDate">Application date</label>
+        <input class="form-control" id="applicationDate" name="application_date" type="date"
+               value="{{ edit_row.application_date.isoformat() if edit_row and edit_row.application_date else '' }}">
+
+        <label class="form-label mt-3" for="applicationRemarks">Submission remarks</label>
+        <textarea class="form-control" id="applicationRemarks" name="remarks" rows="3" maxlength="2000"
+                  placeholder="Office visited, documents submitted, next step">{{ edit_row.remarks if edit_row else '' }}</textarea>
+
+        <label class="form-label mt-3" for="applicationDocument">Acknowledgement document (optional)</label>
+        <input class="form-control" id="applicationDocument" name="document" type="file"
+               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+        <small class="text-muted">PDF, JPG or PNG. Uploading is optional.</small>
+
+        <button class="btn btn-primary w-100 mt-3" type="submit">
+          <i class="fa-solid fa-floppy-disk me-2"></i>{{ 'Save changes' if edit_row else 'Add application' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div><h3>Status meanings</h3><p>What each label means</p></div>
+      </div>
+      <ul class="scheme-status-legend">
+        {% for key, meta in statuses.items() %}
+          <li><span class="status-pill status-{{ meta[1] }}">{{ meta[0] }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </aside>
+</div>
+{% endblock %}

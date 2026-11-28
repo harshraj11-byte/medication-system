@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Choose a resident{% endblock %}
+{% block page_title %}{% if is_family %}My residents{% else %}Resident dashboards{% endif %}{% endblock %}
+{% block page_subtitle %}{% if is_family %}Choose who you want to view{% else %}Open the simple resident view for oversight{% endif %}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div>
+      <h2>{% if is_family %}Who would you like to check on?{% else %}Choose a resident{% endif %}</h2>
+      <p>You can only open residents you are authorised to view.</p>
+    </div>
+  </div>
+  {% if residents %}
+    <div class="resident-picker">
+      {% for resident in residents %}
+        <a class="resident-picker-card" href="{{ url_for('resident.dashboard', resident_id=resident.id) }}">
+          <span class="resident-picker-avatar">{{ resident.full_name[0] }}</span>
+          <span class="resident-picker-text">
+            <strong>{{ resident.full_name }}</strong>
+            <small>Room {{ resident.room_number }} · {{ resident.resident_code }}</small>
+            <small>Caregiver: {{ resident.caregiver.full_name if resident.caregiver else 'Not assigned' }}</small>
+          </span>
+          <i class="fa-solid fa-chevron-right"></i>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="resident-empty">
+      <i class="fa-solid fa-bed-pulse"></i>
+      <strong>No residents available</strong>
+      <span>Ask the administrator to assign a resident to your account or shift.</span>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -29,7 +29,7 @@
 
       <div class="login-hero-foot">
         <i class="fa-solid fa-shield-heart"></i>
-        <span>Clinical data is available to signed-in staff only.</span>
+        <span>Clinical data is limited to signed-in staff and authorised family members.</span>
       </div>
     </div>
   </section>
@@ -37,9 +37,9 @@
   <section class="login-panel">
     <div class="login-card">
       <div class="login-card-head">
-        <span class="eyebrow">Staff access</span>
+        <span class="eyebrow">Staff &amp; family access</span>
         <h2>Sign in to ElderMed</h2>
-        <p>Use your staff credentials to open your shift.</p>
+        <p>Staff sign in to open their shift; authorised family members open the resident dashboard.</p>
       </div>
 
       <form method="post" action="{{ url_for('auth.login', next=request.args.get('next')) }}" class="login-form" novalidate>

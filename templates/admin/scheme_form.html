@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit scheme' if scheme else 'Add government scheme' }}{% endblock %}
+{% block page_title %}{{ 'Edit government scheme' if scheme else 'Add government scheme' }}{% endblock %}
+{% block page_subtitle %}
+  {{ scheme.name if scheme else 'Publish verified welfare information to the resident portal' }}
+{% endblock %}
+
+{% block content %}
+{% set active_checked = form.get('is_active') if form else (scheme.is_active if scheme else True) %}
+{% set pension_checked = form.get('requires_no_pension') if form else (scheme.requires_no_pension if scheme else False) %}
+{% set disability_checked = form.get('requires_disability') if form else (scheme.requires_disability if scheme else False) %}
+
+{% if error %}
+  <div class="resident-callout danger">
+    <i class="fa-solid fa-circle-exclamation"></i>
+    <span>{{ error }}</span>
+  </div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <form method="post"
+          action="{{ url_for('schemes.scheme_edit', scheme_id=scheme.id) if scheme else url_for('schemes.scheme_new') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="panel mb-4">
+        <div class="panel-head">
+          <div>
+            <h2><i class="fa-solid fa-circle-info me-2"></i>Scheme information</h2>
+            <p>Shown at the top of the resident-facing scheme page</p>
+          </div>
+          {% if scheme %}<span class="chip chip-neutral">{{ scheme.category_label }}</span>{% endif %}
+        </div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="schemeName">Scheme name <span class="text-danger">*</span></label>
+            <input class="form-control" id="schemeName" name="name" required maxlength="180"
+                   value="{{ form.get('name') or (scheme.name if scheme else '') }}"
+                   placeholder="Indira Gandhi National Old Age Pension Scheme (IGNOAPS)">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeDepartment">Government department <span class="text-danger">*</span></label>
+            <input class="form-control" id="schemeDepartment" name="department" required maxlength="220"
+                   value="{{ form.get('department') or (scheme.department if scheme else '') }}"
+                   placeholder="Ministry of Rural Development — National Social Assistance Programme">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="schemeCategory">Category <span class="text-danger">*</span></label>
+            <select class="form-select" id="schemeCategory" name="category">
+              {% for key, label in categories.items() %}
+                <option value="{{ key }}"
+                  {{ 'selected' if (form.get('category') or (scheme.category if scheme else '')) == key }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="schemeLevel">Government level <span class="text-danger">*</span></label>
+            <select class="form-select" id="schemeLevel" name="level">
+              {% for key, label in levels.items() %}
+                <option value="{{ key }}"
+                  {{ 'selected' if (form.get('level') or (scheme.level if scheme else 'central')) == key }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="schemeState">State (for State schemes)</label>
+            <input class="form-control" id="schemeState" name="applies_to_state" list="stateOptions" maxlength="80"
+                   value="{{ form.get('applies_to_state') or (scheme.applies_to_state if scheme else '') }}"
+                   placeholder="Karnataka">
+            <datalist id="stateOptions">
+              {% for state in states %}<option value="{{ state }}">{% endfor %}
+            </datalist>
+            <small class="text-muted">Leave blank for Central Government schemes.</small>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeSummary">Short description <span class="text-danger">*</span></label>
+            <textarea class="form-control" id="schemeSummary" name="summary" rows="2" required maxlength="400"
+                      placeholder="One or two plain-language sentences a resident can understand.">{{ form.get('summary') or (scheme.summary if scheme else '') }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemePurpose">Purpose of the scheme</label>
+            <textarea class="form-control" id="schemePurpose" name="purpose" rows="3">{{ form.get('purpose') or (scheme.purpose if scheme else '') }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeEligibility">Eligibility criteria</label>
+            <textarea class="form-control" id="schemeEligibility" name="eligibility" rows="5"
+                      placeholder="Plain-language eligibility as published by the department.">{{ form.get('eligibility') or (scheme.eligibility if scheme else '') }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel mb-4">
+        <div class="panel-head">
+          <div>
+            <h2><i class="fa-solid fa-user-check me-2"></i>Eligibility rules used for matching</h2>
+            <p>These values drive the "Potentially eligible" guidance — leave a field blank when the scheme has no such rule</p>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label" for="schemeMinAge">Minimum age</label>
+            <input class="form-control" id="schemeMinAge" name="min_age" type="number" min="0" max="120"
+                   value="{{ form.get('min_age') or (scheme.min_age if scheme and scheme.min_age is not none else '') }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="schemeMaxAge">Maximum age</label>
+            <input class="form-control" id="schemeMaxAge" name="max_age" type="number" min="0" max="120"
+                   value="{{ form.get('max_age') or (scheme.max_age if scheme and scheme.max_age is not none else '') }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="schemeIncome">Annual income limit (₹)</label>
+            <input class="form-control" id="schemeIncome" name="max_annual_income" type="number" min="0" step="1000"
+                   value="{{ form.get('max_annual_income') or (scheme.max_annual_income if scheme and scheme.max_annual_income is not none else '') }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeIncomeNote">Income note shown to residents</label>
+            <input class="form-control" id="schemeIncomeNote" name="income_note" maxlength="240"
+                   value="{{ form.get('income_note') or (scheme.income_note if scheme else '') }}"
+                   placeholder="Below Poverty Line household as certified by the State/UT">
+          </div>
+          <div class="col-md-6">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="schemeNoPension" name="requires_no_pension"
+                     {{ 'checked' if pension_checked }}>
+              <label class="form-check-label" for="schemeNoPension">
+                Only for people not already receiving another pension
+              </label>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="schemeDisability" name="requires_disability"
+                     {{ 'checked' if disability_checked }}>
+              <label class="form-check-label" for="schemeDisability">
+                Requires an age-related disability or infirmity
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel mb-4">
+        <div class="panel-head">
+          <div>
+            <h2><i class="fa-solid fa-hand-holding-heart me-2"></i>Benefits, documents and application</h2>
+            <p>Only publish what the official guidelines state</p>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="schemeAmount">Benefit amount headline</label>
+            <input class="form-control" id="schemeAmount" name="benefit_amount" maxlength="260"
+                   value="{{ form.get('benefit_amount') or (scheme.benefit_amount if scheme else '') }}"
+                   placeholder="₹200 per month (60–79 years) · ₹500 per month (80+)">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="schemeHelpline">Official helpline / office</label>
+            <input class="form-control" id="schemeHelpline" name="helpline" maxlength="220"
+                   value="{{ form.get('helpline') or (scheme.helpline if scheme else '') }}"
+                   placeholder="PM-JAY national helpline 14555">
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeBenefits">Benefits provided</label>
+            <textarea class="form-control" id="schemeBenefits" name="benefits" rows="4">{{ form.get('benefits') or (scheme.benefits if scheme else '') }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeDocuments">Required documents (one per line)</label>
+            <textarea class="form-control" id="schemeDocuments" name="required_documents" rows="6"
+                      placeholder="Aadhaar card&#10;Age proof&#10;Bank passbook">{{ form.get('required_documents') if form else (scheme.document_list|join('\n') if scheme else '') }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeSteps">Application procedure</label>
+            <textarea class="form-control" id="schemeSteps" name="application_steps" rows="5">{{ form.get('application_steps') or (scheme.application_steps if scheme else '') }}</textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="schemeUrl">Official application website</label>
+            <input class="form-control" id="schemeUrl" name="official_url" type="url" maxlength="300"
+                   value="{{ form.get('official_url') or (scheme.official_url if scheme else '') }}"
+                   placeholder="https://nsap.nic.in/">
+            <small class="text-muted">Must be the government portal — the resident's Apply button opens this link.</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel mb-4">
+        <div class="panel-head">
+          <div>
+            <h2><i class="fa-solid fa-circle-check me-2"></i>Verification</h2>
+            <p>Residents see this date on every scheme page</p>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label" for="schemeVerified">Last verified on</label>
+            <input class="form-control" id="schemeVerified" name="last_verified_on" type="date"
+                   value="{{ form.get('last_verified_on') or (scheme.last_verified_on.isoformat() if scheme and scheme.last_verified_on else today.isoformat()) }}">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label" for="schemeSource">Verification source</label>
+            <input class="form-control" id="schemeSource" name="verified_source" maxlength="300"
+                   value="{{ form.get('verified_source') or (scheme.verified_source if scheme else '') }}"
+                   placeholder="Official portal page and circular checked on this date">
+          </div>
+          <div class="col-12">
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" role="switch" id="schemeActive" name="is_active"
+                     {{ 'checked' if active_checked }}>
+              <label class="form-check-label" for="schemeActive">
+                Active — visible to residents and their family members
+              </label>
+            </div>
+            <small class="text-muted">
+              Turning this off hides the scheme from the resident portal but keeps applications already recorded.
+            </small>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-primary" type="submit">
+            <i class="fa-solid fa-floppy-disk me-2"></i>{{ 'Save changes' if scheme else 'Add scheme' }}
+          </button>
+          <a class="btn btn-light" href="{{ url_for('schemes.manage') }}">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-list-check me-2"></i>Publication rules</h2>
+          <p>What residents will see</p>
+        </div>
+      </div>
+      <ul class="tip-list small mb-0">
+        <li><i class="fa-solid fa-check"></i>Only active schemes appear in the directory</li>
+        <li><i class="fa-solid fa-check"></i>The last verified date is shown on every page</li>
+        <li><i class="fa-solid fa-check"></i>Income, age and state rules drive the eligibility guidance</li>
+        <li><i class="fa-solid fa-check"></i>The Apply button opens the official website in a new tab</li>
+        <li><i class="fa-solid fa-check"></i>Inactive schemes keep their application records</li>
+      </ul>
+    </div>
+    {% if scheme %}
+      <div class="panel mt-4">
+        <div class="panel-head">
+          <div><h2><i class="fa-solid fa-clock-rotate-left me-2"></i>Record</h2><p>Audit details</p></div>
+        </div>
+        <ul class="scheme-contact-list">
+          <li><span>Added</span><strong>{{ scheme.created_at|datetime12 }}</strong></li>
+          <li><span>Last updated</span><strong>{{ scheme.updated_at|datetime12 }}</strong></li>
+          <li><span>Status</span><strong>{{ 'Active' if scheme.is_active else 'Inactive' }}</strong></li>
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

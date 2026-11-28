@@ -1,5 +1,42 @@
 {% macro nav_links() %}
   {% set endpoint = request.endpoint or '' %}
+  {% if current_user.is_family %}
+    <nav class="sidebar-nav sidebar-nav-resident">
+      <span class="nav-section">My medication</span>
+      <a class="side-link {{ 'active' if endpoint.startswith('resident.') }}" href="{{ url_for('resident.index') }}">
+        <i class="fa-solid fa-house-medical"></i><span>My Dashboard</span>
+      </a>
+      {% if nav_primary_resident %}
+        <a class="side-link {{ 'active' if endpoint == 'resident.prescriptions' }}"
+           href="{{ url_for('resident.prescriptions', resident_id=nav_primary_resident.id) }}">
+          <i class="fa-solid fa-file-medical"></i><span>Prescriptions</span>
+        </a>
+        <a class="side-link {{ 'active' if endpoint == 'resident.history' }}"
+           href="{{ url_for('resident.history', resident_id=nav_primary_resident.id) }}">
+          <i class="fa-solid fa-clock-rotate-left"></i><span>Medication History</span>
+        </a>
+      {% endif %}
+      <span class="nav-section">Support</span>
+      <a class="side-link {{ 'active' if endpoint.startswith('schemes.') }}" href="{{ url_for('schemes.index') }}">
+        <i class="fa-solid fa-landmark-flag"></i><span>Government Schemes</span>
+      </a>
+      <span class="nav-section">Help</span>
+      <div class="resident-nav-help">
+        The red button on your dashboard calls the assigned caregiver.
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="shift-chip family-chip">
+        <i class="fa-solid fa-people-roof"></i>
+        <div>
+          <span class="shift-chip-label">Family access</span>
+          <span class="shift-chip-value">Authorised view</span>
+        </div>
+      </div>
+      <p class="sidebar-note">ElderMed · Resident portal</p>
+    </div>
+  {% else %}
   <nav class="sidebar-nav">
     <span class="nav-section">Clinical</span>
 
@@ -22,6 +59,11 @@
       <i class="fa-solid fa-qrcode"></i><span>Scan Resident</span>
     </a>
 
+    <a class="side-link {{ 'active' if endpoint == 'caregiver.notifications' }}" href="{{ url_for('caregiver.notifications') }}">
+      <i class="fa-solid fa-bell"></i><span>Notifications</span>
+      {% if nav_overdue %}<span class="side-badge bg-danger">{{ nav_overdue }}</span>{% endif %}
+    </a>
+
     {% if current_user.is_admin %}
       <span class="nav-section">Resident Care</span>
       <a class="side-link {{ 'active' if endpoint.startswith('admin.resident') }}" href="{{ url_for('admin.residents') }}">
@@ -32,6 +74,10 @@
       </a>
       <a class="side-link {{ 'active' if endpoint.startswith('admin.medicine') }}" href="{{ url_for('admin.medicines') }}">
         <i class="fa-solid fa-capsules"></i><span>Medicines</span>
+      </a>
+      <a class="side-link {{ 'active' if endpoint == 'admin.prescription_documents' }}" href="{{ url_for('admin.prescription_documents') }}">
+        <i class="fa-solid fa-file-arrow-up"></i><span>Uploaded Prescriptions</span>
+        {% if nav_pending_documents %}<span class="side-badge bg-warning text-dark">{{ nav_pending_documents }}</span>{% endif %}
       </a>
     {% endif %}
 
@@ -49,6 +95,15 @@
 
     {% if current_user.is_admin %}
       <span class="nav-section">Administration</span>
+      <a class="side-link {{ 'active' if endpoint.startswith('admin.caregiver') }}" href="{{ url_for('admin.caregivers') }}">
+        <i class="fa-solid fa-user-nurse"></i><span>User Management</span>
+      </a>
+      <a class="side-link {{ 'active' if endpoint.startswith('admin.family_access') }}" href="{{ url_for('admin.family_access') }}">
+        <i class="fa-solid fa-people-roof"></i><span>Family Access</span>
+      </a>
+      <a class="side-link {{ 'active' if endpoint.startswith('schemes.manage') or endpoint.startswith('schemes.scheme_') }}" href="{{ url_for('schemes.manage') }}">
+        <i class="fa-solid fa-landmark-flag"></i><span>Government Schemes</span>
+      </a>
       <a class="side-link {{ 'active' if endpoint in ('admin.settings', 'admin.audit_logs') }}" href="{{ url_for('admin.settings') }}">
         <i class="fa-solid fa-gear"></i><span>Settings &amp; Audit</span>
       </a>
@@ -65,4 +120,5 @@
     </div>
     <p class="sidebar-note">ElderMed v1.0 · Demo build</p>
   </div>
+  {% endif %}
 {% endmacro %}

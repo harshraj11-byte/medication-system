@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+
+{% block title %}Government schemes management{% endblock %}
+{% block page_title %}Government schemes{% endblock %}
+{% block page_subtitle %}Publish verified welfare schemes to the resident portal{% endblock %}
+
+{% block content %}
+<div class="resident-callout info">
+  <i class="fa-solid fa-building-columns"></i>
+  <span>
+    Only administrators can change scheme information. Keep every entry checked against the official
+    government website, and update the <strong>last verified</strong> date each time you confirm the
+    details. Residents see active schemes only.
+  </span>
+</div>
+
+{% if needs_review %}
+  <div class="resident-callout warning">
+    <i class="fa-solid fa-clock-rotate-left"></i>
+    <span>
+      <strong>{{ needs_review|length }} active scheme(s)</strong> have not been verified in the last
+      12 months: {{ needs_review|map(attribute='name')|join(', ') }}.
+    </span>
+  </div>
+{% endif %}
+
+<div class="panel mb-4">
+  <form class="filter-bar" method="get" action="{{ url_for('schemes.manage') }}">
+    <div class="filter-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}"
+             placeholder="Search scheme name or department…" aria-label="Search schemes">
+    </div>
+    <select class="form-select" name="category" aria-label="Category filter">
+      <option value="all">All categories</option>
+      {% for key, label in categories.items() %}
+        <option value="{{ key }}" {{ 'selected' if category == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select class="form-select" name="level" aria-label="Level filter">
+      <option value="all">Central and State</option>
+      {% for key, label in levels.items() %}
+        <option value="{{ key }}" {{ 'selected' if level == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select class="form-select" name="status" aria-label="Status filter">
+      <option value="all" {{ 'selected' if status == 'all' }}>All ({{ total }})</option>
+      <option value="active" {{ 'selected' if status == 'active' }}>Active ({{ active_count }})</option>
+      <option value="inactive" {{ 'selected' if status == 'inactive' }}>Inactive ({{ total - active_count }})</option>
+    </select>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter me-2"></i>Apply</button>
+    <a class="btn btn-light" href="{{ url_for('schemes.manage') }}">Reset</a>
+    <a class="btn btn-outline-primary ms-auto" href="{{ url_for('schemes.scheme_new') }}">
+      <i class="fa-solid fa-plus me-2"></i>Add new scheme
+    </a>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2><i class="fa-solid fa-landmark-flag me-2"></i>Scheme catalogue</h2>
+      <p>{{ rows|length }} scheme(s) shown · {{ active_count }} visible to residents</p>
+    </div>
+  </div>
+
+  {% if rows %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Scheme</th>
+            <th>Category</th>
+            <th>Level</th>
+            <th>Last verified</th>
+            <th>Resident records</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for scheme in rows %}
+            <tr>
+              <td>
+                <div class="table-person">
+                  <div>
+                    <a href="{{ url_for('schemes.scheme_edit', scheme_id=scheme.id) }}">{{ scheme.name }}</a>
+                    <small>{{ scheme.department }}</small>
+                  </div>
+                </div>
+              </td>
+              <td><span class="chip chip-neutral">{{ scheme.category_label }}</span></td>
+              <td class="small">
+                {{ scheme.level_label }}
+                {% if scheme.applies_to_state %}<br><small class="text-muted">{{ scheme.applies_to_state }}</small>{% endif %}
+              </td>
+              <td class="small text-nowrap">{{ scheme.last_verified_on|nice_date }}</td>
+              <td class="small">{{ usage.get(scheme.id, 0) }}</td>
+              <td>
+                <span class="pill {{ 'pill-given' if scheme.is_active else 'pill-missed' }}">
+                  <i class="fa-solid {{ 'fa-circle-check' if scheme.is_active else 'fa-circle-xmark' }}"></i>
+                  {{ 'Active' if scheme.is_active else 'Inactive' }}
+                </span>
+              </td>
+              <td>
+                <div class="table-actions">
+                  <a class="btn btn-icon-sm" title="Edit scheme" aria-label="Edit {{ scheme.name }}"
+                     href="{{ url_for('schemes.scheme_edit', scheme_id=scheme.id) }}">
+                    <i class="fa-solid fa-pen"></i>
+                  </a>
+                  <a class="btn btn-icon-sm" title="View in resident portal"
+                     aria-label="View {{ scheme.name }} in the resident portal"
+                     href="{{ url_for('schemes.detail', slug=scheme.slug) }}" target="_blank" rel="noopener">
+                    <i class="fa-regular fa-eye"></i>
+                  </a>
+                  <form method="post" action="{{ url_for('schemes.scheme_toggle', scheme_id=scheme.id) }}"
+                        data-confirm="{{ 'Hide' if scheme.is_active else 'Publish' }} {{ scheme.name }} {{ 'from' if scheme.is_active else 'to' }} the resident portal?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.full_path }}">
+                    <button class="btn btn-icon-sm {{ 'text-danger' if scheme.is_active }}" type="submit"
+                            title="{{ 'Hide from residents' if scheme.is_active else 'Publish to residents' }}"
+                            aria-label="{{ 'Hide' if scheme.is_active else 'Publish' }} {{ scheme.name }}">
+                      <i class="fa-solid {{ 'fa-eye-slash' if scheme.is_active else 'fa-arrow-up-from-bracket' }}"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_state('fa-landmark-flag', 'No schemes match these filters',
+        'Add a new government scheme, or clear the filters to see the whole catalogue.') }}
+  {% endif %}
+</div>
+
+<div class="panel mt-4">
+  <div class="panel-head">
+    <div>
+      <h2><i class="fa-solid fa-shield-halved me-2"></i>Verification checklist</h2>
+      <p>Before publishing or keeping a scheme visible</p>
+    </div>
+  </div>
+  <ul class="tip-list small mb-0">
+    <li><i class="fa-solid fa-check"></i>Scheme name, department and benefits match the official page</li>
+    <li><i class="fa-solid fa-check"></i>Eligibility and income limits are still current</li>
+    <li><i class="fa-solid fa-check"></i>The official application link opens the government portal</li>
+    <li><i class="fa-solid fa-check"></i>Required documents come from the official guidelines</li>
+    <li><i class="fa-solid fa-check"></i>The last verified date is updated after checking</li>
+    <li><i class="fa-solid fa-check"></i>Discontinued schemes are marked inactive, not deleted</li>
+  </ul>
+</div>
+{% endblock %}

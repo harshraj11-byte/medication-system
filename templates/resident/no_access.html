@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}No resident linked{% endblock %}
+{% block page_title %}Resident dashboard{% endblock %}
+{% block page_subtitle %}Family access{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<section class="resident-card resident-no-access">
+  <span class="resident-no-access-icon"><i class="fa-solid fa-user-lock"></i></span>
+  <h2>No resident is linked to this account yet</h2>
+  <p>
+    For privacy, the resident dashboard only opens for the residents an administrator has
+    authorised you to manage. Ask the home's administrator to link your account to your
+    family member's existing resident record.
+  </p>
+  <p class="text-muted mb-0">
+    You do not need to create a new resident profile — the care team links your account to the
+    record that already exists.
+  </p>
+</section>
+{% endblock %}

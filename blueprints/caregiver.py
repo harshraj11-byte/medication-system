@@ -273,6 +273,24 @@ def dose_action(schedule_id):
     return redirect(url_for("caregiver.doses", date=schedule.scheduled_date.isoformat()))
 
 
+@caregiver_bp.route("/notifications")
+@caregiver_required
+def notifications():
+    from blueprints.notifications import (
+        alert_history,
+        notification_history,
+        staff_feed_data,
+    )
+
+    feed = staff_feed_data(current_user)
+    return render_template(
+        "caregiver/notifications.html",
+        feed=feed,
+        alerts=alert_history(current_user, 40),
+        history=notification_history(current_user, 60),
+    )
+
+
 @caregiver_bp.route("/scan")
 @caregiver_required
 def scan():

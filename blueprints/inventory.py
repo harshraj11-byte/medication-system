@@ -2,8 +2,6 @@
 from datetime import date, datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from flask_login import login_required
-
 from decorators import admin_required, caregiver_required
 from extensions import db
 from models import Inventory, Medicine
@@ -27,7 +25,7 @@ def _float(value, default=0.0):
 
 
 @inventory_bp.route("/")
-@login_required
+@caregiver_required
 def index():
     status = request.args.get("status") or "all"
     query_text = (request.args.get("q") or "").strip()

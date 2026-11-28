@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% from "resident/_macros.html" import doc_status %}
+
+{% block title %}Prescriptions · {{ resident.full_name }}{% endblock %}
+{% block page_title %}Prescription documents{% endblock %}
+{% block page_subtitle %}{{ resident.full_name }} · Room {{ resident.room_number }}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<div class="resident-page-head">
+  <a class="btn btn-light" href="{{ url_for('resident.dashboard', resident_id=resident.id) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to dashboard
+  </a>
+  <div class="resident-page-head-text">
+    <h2>{{ resident.full_name }}'s prescriptions</h2>
+    <p>Doctor's prescriptions uploaded by the family and reviewed by the care team.</p>
+  </div>
+</div>
+
+<div class="resident-callout info">
+  <i class="fa-solid fa-shield-heart"></i>
+  <span>
+    Uploading a prescription <strong>does not</strong> change any medicine, dose or schedule.
+    A caregiver or administrator must verify the document and update the medication record themselves.
+  </span>
+</div>
+
+{% if can_upload %}
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div>
+      <h3>Upload a new prescription</h3>
+      <p>PDF, JPG or PNG · up to {{ max_mb }} MB</p>
+    </div>
+  </div>
+  <form method="post" enctype="multipart/form-data"
+        action="{{ url_for('resident.upload_prescription', resident_id=resident.id) }}"
+        class="resident-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label" for="prescriptionTitle">Prescription title <span class="text-danger">*</span></label>
+        <input class="form-control form-control-lg" id="prescriptionTitle" name="title"
+               maxlength="160" required
+               placeholder="For example: Cardiology review - November">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="prescriptionFile">Prescription file <span class="text-danger">*</span></label>
+        <input class="form-control form-control-lg" id="prescriptionFile" name="document"
+               type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="prescriptionDescription">Short description (optional)</label>
+        <textarea class="form-control" id="prescriptionDescription" name="description" rows="2"
+                  maxlength="1000" placeholder="Doctor's name, clinic, or what changed"></textarea>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+      <button type="submit" class="btn btn-primary btn-lg">
+        <i class="fa-solid fa-file-arrow-up me-2"></i>Upload prescription
+      </button>
+      <small class="text-muted">A caregiver is notified and will review it.</small>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div>
+      <h3>Prescription history</h3>
+      <p>{{ documents|length }} document(s) on record</p>
+    </div>
+  </div>
+
+  {% if documents %}
+    <div class="resident-doc-list">
+      {% for doc in documents %}
+        <article class="resident-doc-card">
+          <div class="resident-doc-icon {{ 'is-pdf' if not doc.is_image else 'is-image' }}">
+            <i class="fa-solid {{ 'fa-file-pdf' if not doc.is_image else 'fa-file-image' }}"></i>
+          </div>
+          <div class="resident-doc-body">
+            <div class="resident-doc-top">
+              <strong>{{ doc.title }}</strong>
+              {{ doc_status(doc) }}
+            </div>
+            {% if doc.description %}<p>{{ doc.description }}</p>{% endif %}
+            <p class="resident-doc-meta">
+              Uploaded {{ doc.uploaded_at.strftime('%d %b %Y, %I:%M %p').replace(' 0', ' ') }}
+              {% if doc.uploaded_by %}by {{ doc.uploaded_by.full_name }}{% endif %}
+              · {{ doc.original_filename }} · {{ doc.size_label }}
+            </p>
+            {% if doc.reviewed_by %}
+              <p class="resident-doc-review">
+                <i class="fa-solid fa-user-check me-1"></i>
+                {{ doc.status_label }} by {{ doc.reviewed_by.full_name }}
+                on {{ doc.reviewed_at.strftime('%d %b %Y') }}
+                {% if doc.review_notes %} — “{{ doc.review_notes }}”{% endif %}
+              </p>
+            {% endif %}
+
+            <div class="resident-doc-actions">
+              <a class="btn btn-sm btn-primary" href="{{ url_for('resident.download_document', document_id=doc.id) }}"
+                 target="_blank" rel="noopener">
+                <i class="fa-solid fa-eye me-1"></i>View
+              </a>
+              <a class="btn btn-sm btn-light" href="{{ url_for('resident.download_document', document_id=doc.id, download=1) }}">
+                <i class="fa-solid fa-download me-1"></i>Download
+              </a>
+              {% if can_upload and (current_user.is_admin or doc.uploaded_by_id == current_user.id) %}
+                <button class="btn btn-sm btn-light" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#replaceDoc{{ doc.id }}" aria-expanded="false">
+                  <i class="fa-solid fa-rotate me-1"></i>Replace
+                </button>
+                <form method="post" class="d-inline"
+                      action="{{ url_for('resident.delete_document', document_id=doc.id) }}"
+                      data-confirm="Remove the uploaded prescription '{{ doc.title|e }}'? The file is deleted and this cannot be undone.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-danger" type="submit">
+                    <i class="fa-solid fa-trash me-1"></i>Remove
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+
+            {% if can_upload and (current_user.is_admin or doc.uploaded_by_id == current_user.id) %}
+              <div class="collapse mt-3" id="replaceDoc{{ doc.id }}">
+                <form method="post" enctype="multipart/form-data" class="resident-inline-form"
+                      action="{{ url_for('resident.replace_document', document_id=doc.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                      <label class="form-label small" for="replaceTitle{{ doc.id }}">Title</label>
+                      <input class="form-control" id="replaceTitle{{ doc.id }}" name="title"
+                             value="{{ doc.title }}" maxlength="160">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label small" for="replaceFile{{ doc.id }}">Replacement file</label>
+                      <input class="form-control" id="replaceFile{{ doc.id }}" name="document"
+                             type="file" accept=".pdf,.jpg,.jpeg,.png" required>
+                    </div>
+                    <div class="col-md-4">
+                      <button class="btn btn-warning w-100" type="submit">Replace &amp; resend for review</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            {% endif %}
+
+            {% if can_review %}
+              <div class="resident-review-box">
+                <span class="resident-review-label">Care team review</span>
+                <form method="post" action="{{ url_for('resident.review_document', document_id=doc.id) }}"
+                      class="resident-review-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="next" value="{{ request.path }}">
+                  <textarea class="form-control form-control-sm" name="review_notes" rows="2"
+                            maxlength="1000" placeholder="Review note (optional)">{{ doc.review_notes or '' }}</textarea>
+                  <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-sm btn-success" type="submit" name="status" value="verified">
+                      <i class="fa-solid fa-check me-1"></i>Verify document
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" type="submit" name="status" value="rejected">
+                      <i class="fa-solid fa-xmark me-1"></i>Not accepted
+                    </button>
+                  </div>
+                  <small class="text-muted d-block mt-2">
+                    Verification records the review only. Update the prescription separately if the dose changed.
+                  </small>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="resident-empty">
+      <i class="fa-regular fa-folder-open"></i>
+      <strong>No prescriptions uploaded yet</strong>
+      <span>{% if can_upload %}Use the form above to add the doctor's prescription.{% else %}Ask an authorised family member to upload the prescription.{% endif %}</span>
+    </div>
+  {% endif %}
+</section>
+
+<p class="resident-privacy-note">
+  <i class="fa-solid fa-lock me-2"></i>
+  Files are stored privately and are only available to this resident's authorised family and care team.
+</p>
+{% endblock %}

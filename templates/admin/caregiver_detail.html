@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+{% block title %}{{ caregiver.full_name }}{% endblock %}
+{% block page_title %}Caregiver profile{% endblock %}
+{% block page_subtitle %}{{ caregiver.display_code }} · {{ caregiver.full_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a class="btn btn-light" href="{{ url_for('admin.caregivers') }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>All caregiver accounts
+  </a>
+  <a class="btn btn-outline-primary" href="{{ url_for('admin.caregiver_edit', user_id=caregiver.id) }}">
+    <i class="fa-solid fa-pen me-2"></i>Edit details
+  </a>
+  <form class="d-inline" method="post"
+        action="{{ url_for('admin.caregiver_reset_password', user_id=caregiver.id) }}"
+        data-confirm="Issue a new temporary password for {{ caregiver.full_name }}? Their current password stops working immediately.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-secondary" type="submit">
+      <i class="fa-solid fa-key me-2"></i>Reset password
+    </button>
+  </form>
+  <form class="d-inline" method="post"
+        action="{{ url_for('admin.caregiver_toggle', user_id=caregiver.id) }}"
+        data-confirm="{{ 'Deactivate' if caregiver.is_active else 'Activate' }} {{ caregiver.full_name }}'s login?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="return_to" value="profile">
+    <button class="btn {{ 'btn-outline-danger' if caregiver.is_active else 'btn-outline-success' }}" type="submit">
+      <i class="fa-solid {{ 'fa-user-slash' if caregiver.is_active else 'fa-user-check' }} me-2"></i>
+      {{ 'Deactivate account' if caregiver.is_active else 'Activate account' }}
+    </button>
+  </form>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="panel mb-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-id-card-clip me-2"></i>Account details</h2>
+          <p>Login credentials and employment record</p>
+        </div>
+        <span class="pill {{ 'pill-given' if caregiver.is_active else 'pill-missed' }}">
+          <i class="fa-solid {{ 'fa-circle-check' if caregiver.is_active else 'fa-circle-xmark' }}"></i>
+          {{ 'Active' if caregiver.is_active else 'Inactive' }}
+        </span>
+      </div>
+      <div class="cred-row"><span>Caregiver ID</span><code>{{ caregiver.display_code }}</code></div>
+      <div class="cred-row"><span>Full name</span><strong>{{ caregiver.full_name }}</strong></div>
+      <div class="cred-row"><span>Username / login ID</span><code>{{ caregiver.username }}</code></div>
+      <div class="cred-row"><span>Email</span><span>{{ caregiver.email }}</span></div>
+      <div class="cred-row"><span>Phone</span><span>{{ caregiver.phone or '—' }}</span></div>
+      <div class="cred-row"><span>Joining date</span><span>{{ caregiver.joining_date|nice_date }}</span></div>
+      <div class="cred-row"><span>Login created</span><span>{{ caregiver.created_at|datetime12 }}</span></div>
+      <div class="cred-row"><span>Password</span>
+        <span>
+          {% if caregiver.must_change_password %}
+            <span class="chip chip-warning">Temporary password still in use</span>
+          {% elif caregiver.password_changed_at %}
+            Changed {{ caregiver.password_changed_at|datetime12 }}
+          {% else %}
+            Set by administrator
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-clipboard-list me-2"></i>Today's doses</h2>
+          <p>Assigned residents on today's shift board</p>
+        </div>
+      </div>
+      <div class="count-grid">
+        <div><span>Doses today</span><strong>{{ today_counts.total }}</strong></div>
+        <div><span>Given</span><strong>{{ today_counts.given }}</strong></div>
+        <div><span>Pending</span><strong>{{ today_counts.pending }}</strong></div>
+        <div><span>Missed</span><strong>{{ today_counts.missed }}</strong></div>
+        <div><span>Delayed</span><strong>{{ today_counts.delayed }}</strong></div>
+        <div><span>Residents</span><strong>{{ assigned|length }}</strong></div>
+      </div>
+    </div>
+
+    <div class="panel mt-4">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-clock-rotate-left me-2"></i>Recent administrations</h2>
+          <p>Latest doses recorded by this caregiver</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('admin.audit_logs') }}">Audit log</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-clean align-middle mb-0">
+          <thead><tr><th>Resident</th><th>Medicine</th><th>Status</th><th>Recorded</th></tr></thead>
+          <tbody>
+            {% for log in recent_logs %}
+              <tr>
+                <td>{{ log.schedule.resident.full_name if log.schedule and log.schedule.resident else '—' }}</td>
+                <td class="small">{{ log.schedule.medicine.name if log.schedule and log.schedule.medicine else '—' }}</td>
+                <td><span class="pill pill-{{ log.status }}">{{ log.status|title }}</span></td>
+                <td class="small text-muted text-nowrap">{{ log.administered_at|datetime12 }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="4" class="text-muted small">No doses recorded by this caregiver yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel mb-4" id="assign-residents">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-bed-pulse me-2"></i>Assigned residents</h2>
+          <p>The caregiver only opens the residents ticked here</p>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('admin.caregiver_assign', user_id=caregiver.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if residents %}
+          <div class="resident-picker">
+            {% for resident in residents %}
+              <label class="resident-pick">
+                <input class="form-check-input mt-1" type="checkbox" name="resident_ids" value="{{ resident.id }}"
+                       {{ 'checked' if resident.id in assigned_ids }}>
+                <span>
+                  <strong>{{ resident.full_name }}</strong>
+                  <small>
+                    Room {{ resident.room_number }} · {{ resident.resident_code }}
+                    {% if resident.caregiver and resident.caregiver.id != caregiver.id %}
+                      · currently {{ resident.caregiver.full_name }}
+                    {% endif %}
+                  </small>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+          <p class="text-muted small mt-2 mb-3">
+            Ticking a resident whose caregiver is someone else moves them to this caregiver.
+          </p>
+          <button class="btn btn-primary w-100" type="submit">
+            <i class="fa-solid fa-floppy-disk me-2"></i>Save assignments
+          </button>
+        {% else %}
+          <p class="text-muted small mb-0">No active residents in the register yet.</p>
+        {% endif %}
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-shield-halved me-2"></i>Access rules</h2>
+          <p>Applied automatically</p>
+        </div>
+      </div>
+      <ul class="tip-list small mb-0">
+        <li><i class="fa-solid fa-check"></i>Sign-in requires the username and password issued here</li>
+        <li><i class="fa-solid fa-check"></i>A temporary password must be replaced at first login</li>
+        <li><i class="fa-solid fa-check"></i>Only assigned residents appear on the shift board</li>
+        <li><i class="fa-solid fa-check"></i>Deactivating the account blocks the login immediately</li>
+        <li><i class="fa-solid fa-check"></i>Every change is recorded in the audit trail</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

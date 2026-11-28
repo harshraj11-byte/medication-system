@@ -1,0 +1,13 @@
+{% macro clock(value) -%}
+{{ value.strftime('%I:%M %p').lstrip('0') }}
+{%- endmacro %}
+
+{% macro status_pill(schedule) -%}
+{% set tone = {'given': 'success', 'missed': 'danger', 'delayed': 'warning', 'scheduled': 'info', 'overdue': 'danger'}.get(schedule.status_key, 'neutral') %}
+<span class="status-pill status-{{ tone }}">{{ schedule.status_label }}</span>
+{%- endmacro %}
+
+{% macro doc_status(document) -%}
+{% set tone = {'pending': 'warning', 'verified': 'success', 'rejected': 'danger'}.get(document.review_status, 'neutral') %}
+<span class="status-pill status-{{ tone }}">{{ document.status_label }}</span>
+{%- endmacro %}

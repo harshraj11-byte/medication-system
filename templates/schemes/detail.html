@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block title %}{{ scheme.name }} · Government schemes{% endblock %}
+{% block page_title %}Scheme details{% endblock %}
+{% block page_subtitle %}{{ resident.full_name }} · Room {{ resident.room_number }}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<div class="resident-page-head">
+  <a class="btn btn-light" href="{{ url_for('schemes.directory', resident_id=resident.id) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to directory
+  </a>
+</div>
+
+<section class="scheme-hero">
+  <div class="scheme-hero-main">
+    <div class="scheme-card-top">
+      <span class="scheme-tag scheme-tag-{{ scheme.level }}">{{ scheme.level_label }}</span>
+      <span class="scheme-tag scheme-tag-category">{{ scheme.category_label }}</span>
+      <span class="scheme-tag scheme-tag-neutral">{{ scheme.coverage_label }}</span>
+    </div>
+    <h2>{{ scheme.name }}</h2>
+    <p class="scheme-hero-department"><i class="fa-solid fa-building-columns me-2"></i>{{ scheme.department }}</p>
+    <p class="scheme-hero-summary">{{ scheme.summary }}</p>
+    <div class="scheme-hero-actions">
+      {% if scheme.official_url %}
+        <a class="btn btn-primary btn-lg scheme-apply-button" href="{{ scheme.official_url }}"
+           target="_blank" rel="noopener noreferrer">
+          <i class="fa-solid fa-arrow-up-right-from-square me-2"></i>Apply on Official Website
+        </a>
+      {% endif %}
+      <a class="btn btn-light btn-lg" href="{{ url_for('schemes.applications', resident_id=resident.id, edit=application.id if application else None) }}">
+        <i class="fa-solid fa-folder-plus me-2"></i>{{ 'Update my application' if application and application.status != 'not_applied' else 'Record an application' }}
+      </a>
+    </div>
+    <p class="scheme-hero-warning">
+      <i class="fa-solid fa-triangle-exclamation me-1"></i>
+      This button opens the official government website in a new tab. ElderMed never submits an
+      application for you.
+    </p>
+  </div>
+  <div class="scheme-hero-side">
+    <div class="scheme-verified-card">
+      <span class="scheme-verified-label"><i class="fa-solid fa-circle-check me-1"></i>Last verified</span>
+      <strong>{{ scheme.last_verified_on|nice_date }}</strong>
+      {% if scheme.verified_source %}<small>{{ scheme.verified_source }}</small>{% endif %}
+    </div>
+    <div class="scheme-verified-card">
+      <span class="scheme-verified-label"><i class="fa-solid fa-users me-1"></i>Eligibility guidance</span>
+      {% if bucket %}
+        <span class="status-pill status-{{ bucket_tone }}">{{ bucket_label }}</span>
+        <small>Based on the details saved for {{ resident.full_name }}.</small>
+      {% else %}
+        <strong>Not checked yet</strong>
+        <small>
+          <a href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">Check eligibility</a>
+          to see whether this scheme may match.
+        </small>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if bucket == 'not_eligible' %}
+  <div class="resident-callout danger">
+    <i class="fa-solid fa-circle-xmark"></i>
+    <span>
+      Based on the saved details this scheme appears not to match:
+      <strong>{{ reasons|join(' ') }}</strong>
+      This is preliminary guidance only. If the details are wrong, update them on the eligibility page.
+    </span>
+  </div>
+{% elif bucket == 'more_info' %}
+  <div class="resident-callout warning">
+    <i class="fa-solid fa-circle-question"></i>
+    <span>
+      More information is needed before a view can be given:
+      <strong>{{ reasons|join(' ') }}</strong>
+    </span>
+  </div>
+{% elif bucket == 'eligible' %}
+  <div class="resident-callout info">
+    <i class="fa-solid fa-circle-check"></i>
+    <span>
+      The saved details appear to match the published criteria. Final eligibility is always decided
+      by the government department after document verification.
+    </span>
+  </div>
+{% endif %}
+
+<div class="scheme-detail-columns">
+  <div class="scheme-detail-main">
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div><h3>Purpose of the scheme</h3><p>What it is meant to help with</p></div>
+      </div>
+      <p class="scheme-prose">{{ scheme.purpose or scheme.summary }}</p>
+    </section>
+
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div><h3>Eligibility criteria</h3><p>As published by the government department</p></div>
+      </div>
+      <dl class="scheme-criteria">
+        <div>
+          <dt>Minimum age</dt>
+          <dd>{{ scheme.age_label }}</dd>
+        </div>
+        <div>
+          <dt>Income requirement</dt>
+          <dd>{{ scheme.income_label }}</dd>
+        </div>
+        <div>
+          <dt>Applies to</dt>
+          <dd>{{ scheme.coverage_label }}</dd>
+        </div>
+        <div>
+          <dt>Existing pension</dt>
+          <dd>{{ 'Must not already be receiving another pension' if scheme.requires_no_pension else 'No restriction recorded' }}</dd>
+        </div>
+        <div>
+          <dt>Disability</dt>
+          <dd>{{ 'Age-related disability or infirmity required' if scheme.requires_disability else 'No disability requirement recorded' }}</dd>
+        </div>
+      </dl>
+      <p class="scheme-prose">{{ scheme.eligibility or 'Eligibility details have not been recorded for this scheme.' }}</p>
+    </section>
+
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div><h3>Benefits provided</h3><p>What the scheme gives</p></div>
+      </div>
+      {% if scheme.benefit_amount %}
+        <div class="scheme-amount">
+          <span>Financial assistance / benefit</span>
+          <strong>{{ scheme.benefit_amount }}</strong>
+        </div>
+      {% endif %}
+      <p class="scheme-prose">{{ scheme.benefits or 'Benefit details have not been recorded for this scheme.' }}</p>
+    </section>
+
+    <section class="resident-card" id="documents">
+      <div class="resident-card-head">
+        <div>
+          <h3>Documents you will need</h3>
+          <p>{{ checked_count }} of {{ documents|length }} ticked off for {{ resident.full_name }}</p>
+        </div>
+        <span class="chip chip-neutral">{{ checked_count }}/{{ documents|length }} ready</span>
+      </div>
+      {% if documents %}
+        <div class="scheme-checklist">
+          {% for doc in documents %}
+            <form method="post" action="{{ url_for('schemes.toggle_checklist', slug=scheme.slug) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="resident_id" value="{{ resident.id }}">
+              <input type="hidden" name="document" value="{{ doc.name }}">
+              <input type="hidden" name="checked" value="{{ '0' if doc.checked else '1' }}">
+              <button class="scheme-checklist-row {{ 'is-done' if doc.checked }}" type="submit">
+                <i class="fa-solid {{ 'fa-square-check' if doc.checked else 'fa-square' }}"></i>
+                <span class="scheme-checklist-name">{{ doc.name }}</span>
+                <span class="scheme-checklist-state">{{ 'Ready' if doc.checked else 'To collect' }}</span>
+              </button>
+            </form>
+          {% endfor %}
+        </div>
+        <p class="scheme-note">
+          Tick a document when you have it ready. Uploading documents is optional and is not needed
+          to use this checklist.
+        </p>
+      {% else %}
+        <p class="scheme-prose mb-0">No document list has been recorded for this scheme.</p>
+      {% endif %}
+    </section>
+
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div><h3>How to apply</h3><p>Steps published for this scheme</p></div>
+      </div>
+      <div class="scheme-prose scheme-steps">{{ scheme.application_steps or 'Application steps have not been recorded for this scheme.' }}</div>
+      {% if scheme.official_url %}
+        <a class="btn btn-primary mt-3" href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer">
+          <i class="fa-solid fa-arrow-up-right-from-square me-2"></i>Apply on Official Website
+        </a>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="scheme-detail-side">
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div><h3>Official contact</h3><p>Government sources for this scheme</p></div>
+      </div>
+      <ul class="scheme-contact-list">
+        <li>
+          <span><i class="fa-solid fa-building-columns"></i>Department</span>
+          <strong>{{ scheme.department }}</strong>
+        </li>
+        <li>
+          <span><i class="fa-solid fa-globe"></i>Official website</span>
+          {% if scheme.official_url %}
+            <a href="{{ scheme.official_url }}" target="_blank" rel="noopener noreferrer">{{ scheme.official_url }}</a>
+          {% else %}
+            <strong>Not recorded</strong>
+          {% endif %}
+        </li>
+        <li>
+          <span><i class="fa-solid fa-phone"></i>Helpline / office</span>
+          <strong>{{ scheme.helpline or 'Not recorded' }}</strong>
+        </li>
+        <li>
+          <span><i class="fa-solid fa-circle-check"></i>Last verified</span>
+          <strong>{{ scheme.last_verified_on|nice_date }}</strong>
+        </li>
+      </ul>
+    </section>
+
+    <section class="resident-card">
+      <div class="resident-card-head">
+        <div>
+          <h3>My application</h3>
+          <p>Your own record, not a live government status</p>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('schemes.save_application') }}" enctype="multipart/form-data" class="resident-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="resident_id" value="{{ resident.id }}">
+        <input type="hidden" name="scheme_id" value="{{ scheme.id }}">
+        <input type="hidden" name="next" value="{{ url_for('schemes.detail', slug=scheme.slug, resident_id=resident.id) }}">
+
+        <label class="form-label" for="applicationStatus">Progress</label>
+        <select class="form-select" id="applicationStatus" name="status">
+          {% for key, meta in statuses.items() %}
+            <option value="{{ key }}" {{ 'selected' if application and application.status == key }}>{{ meta[0] }}</option>
+          {% endfor %}
+        </select>
+
+        <label class="form-label mt-3" for="applicationReference">Application reference number</label>
+        <input class="form-control" id="applicationReference" name="reference_number" maxlength="80"
+               value="{{ application.reference_number if application else '' }}"
+               placeholder="For example: NSAP/2026/00123">
+
+        <label class="form-label mt-3" for="applicationDate">Application date</label>
+        <input class="form-control" id="applicationDate" name="application_date" type="date"
+               value="{{ application.application_date.isoformat() if application and application.application_date else '' }}">
+
+        <label class="form-label mt-3" for="applicationRemarks">Submission remarks</label>
+        <textarea class="form-control" id="applicationRemarks" name="remarks" rows="3" maxlength="2000"
+                  placeholder="Where it was submitted, who helped, what was asked for">{{ application.remarks if application else '' }}</textarea>
+
+        <label class="form-label mt-3" for="applicationDocument">Acknowledgement document (optional)</label>
+        <input class="form-control" id="applicationDocument" name="document" type="file"
+               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+        <small class="text-muted">PDF, JPG or PNG up to {{ (config.SCHEME_MAX_BYTES // (1024 * 1024)) }} MB. Only upload what you are comfortable storing.</small>
+
+        {% if application and application.has_document %}
+          <p class="scheme-doc-link">
+            <i class="fa-solid fa-paperclip me-1"></i>
+            <a href="{{ url_for('schemes.download_acknowledgement', application_id=application.id) }}" target="_blank" rel="noopener">
+              {{ application.acknowledgement_filename }}
+            </a>
+            <small>{{ application.size_label }}</small>
+          </p>
+        {% endif %}
+
+        <button class="btn btn-primary w-100 mt-3" type="submit">
+          <i class="fa-solid fa-floppy-disk me-2"></i>Save application
+        </button>
+      </form>
+      <p class="scheme-note mb-0">
+        Statuses are updated by you or your family. ElderMed does not fetch status from government
+        portals and does not approve applications.
+      </p>
+    </section>
+
+    <section class="resident-callout warning mb-0">
+      <i class="fa-solid fa-shield-halved"></i>
+      <span>
+        <strong>Preliminary guidance only.</strong> Eligibility, benefits and documents are shown as
+        published on {{ scheme.last_verified_on|nice_date }}. Final eligibility is confirmed by the
+        relevant government department.
+      </span>
+    </section>
+  </aside>
+</div>
+{% endblock %}

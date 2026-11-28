@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+
+{% block title %}Government schemes · {{ resident.full_name }}{% endblock %}
+{% block page_title %}Government schemes{% endblock %}
+{% block page_subtitle %}Welfare, pension and healthcare support for {{ resident.full_name }}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+{% set category_icons = {
+  'pension': 'fa-hand-holding-dollar',
+  'healthcare': 'fa-hospital',
+  'financial': 'fa-piggy-bank',
+  'food': 'fa-bowl-rice',
+  'assistive': 'fa-wheelchair-move',
+  'welfare': 'fa-people-roof'
+} %}
+{% set category_notes = {
+  'pension': 'Monthly income for older citizens',
+  'healthcare': 'Hospital and medical cover',
+  'financial': 'Savings and money support',
+  'food': 'Free or subsidised food grain',
+  'assistive': 'Walking, hearing and vision aids',
+  'welfare': 'Senior citizen support services'
+} %}
+
+<div class="resident-page-head">
+  <div class="resident-page-head-text">
+    <h2>Help that {{ resident.full_name }} may be entitled to</h2>
+    <p>Central and State Government schemes for senior citizens, checked against official sources.</p>
+  </div>
+  {% if residents|length > 1 %}
+    <form class="scheme-resident-switch" method="get" action="{{ url_for('schemes.index') }}">
+      <label class="form-label" for="schemeResident">Viewing schemes for</label>
+      <select class="form-select" id="schemeResident" name="resident_id" onchange="this.form.submit()">
+        {% for option in residents %}
+          <option value="{{ option.id }}" {{ 'selected' if option.id == resident.id }}>
+            {{ option.full_name }} · Room {{ option.room_number }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  {% endif %}
+</div>
+
+<section class="scheme-search-card">
+  <form method="get" action="{{ url_for('schemes.directory') }}" class="scheme-search-form">
+    <input type="hidden" name="resident_id" value="{{ resident.id }}">
+    <div class="scheme-search-field">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control form-control-lg" type="search" name="q"
+             placeholder="Search by scheme name or keyword, for example pension or health"
+             aria-label="Search government schemes">
+    </div>
+    <button class="btn btn-primary btn-lg" type="submit">
+      <i class="fa-solid fa-magnifying-glass me-2"></i>Search schemes
+    </button>
+  </form>
+  <div class="scheme-search-links">
+    <a class="scheme-quick-link" href="{{ url_for('schemes.directory', resident_id=resident.id, category='pension') }}">Pension</a>
+    <a class="scheme-quick-link" href="{{ url_for('schemes.directory', resident_id=resident.id, category='healthcare') }}">Healthcare</a>
+    <a class="scheme-quick-link" href="{{ url_for('schemes.directory', resident_id=resident.id, category='financial') }}">Financial assistance</a>
+    <a class="scheme-quick-link" href="{{ url_for('schemes.directory', resident_id=resident.id, category='food') }}">Food and nutrition</a>
+    <a class="scheme-quick-link" href="{{ url_for('schemes.directory', resident_id=resident.id, category='assistive') }}">Assistive devices</a>
+    <a class="scheme-quick-link" href="{{ url_for('schemes.directory', resident_id=resident.id, level='state') }}">Karnataka schemes</a>
+  </div>
+</section>
+
+<section class="resident-summary-grid" aria-label="Scheme summary">
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-blue"><i class="fa-solid fa-landmark-flag"></i></span>
+    <strong>{{ total }}</strong>
+    <span>Available schemes</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-green"><i class="fa-solid fa-hand-holding-dollar"></i></span>
+    <strong>{{ counts.pension }}</strong>
+    <span>Pension schemes</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-red"><i class="fa-solid fa-hospital"></i></span>
+    <strong>{{ counts.healthcare }}</strong>
+    <span>Healthcare schemes</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-amber"><i class="fa-solid fa-piggy-bank"></i></span>
+    <strong>{{ counts.financial }}</strong>
+    <span>Financial assistance</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-slate"><i class="fa-solid fa-people-roof"></i></span>
+    <strong>{{ counts.welfare }}</strong>
+    <span>Senior citizen welfare</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-blue"><i class="fa-solid fa-cake-candles"></i></span>
+    <strong>{{ senior_count }}</strong>
+    <span>Schemes with an age rule</span>
+  </article>
+</section>
+
+<div class="resident-columns scheme-home-columns">
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3>Browse by category</h3>
+        <p>Tap a card to see the schemes inside</p>
+      </div>
+    </div>
+    <div class="scheme-category-grid">
+      {% for key, label in categories.items() %}
+        <a class="scheme-category" href="{{ url_for('schemes.directory', resident_id=resident.id, category=key) }}">
+          <span class="scheme-category-icon"><i class="fa-solid {{ category_icons[key] }}"></i></span>
+          <span class="scheme-category-text">
+            <strong>{{ label }}</strong>
+            <small>{{ category_notes[key] }}</small>
+          </span>
+          <span class="scheme-category-count">{{ counts[key] }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3>Your eligibility check</h3>
+        <p>Guidance only — the department makes the final decision</p>
+      </div>
+    </div>
+
+    {% if profile %}
+      <div class="scheme-bucket-grid">
+        <a class="scheme-bucket scheme-bucket-success"
+           href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">
+          <strong>{{ bucket_counts.eligible }}</strong>
+          <span>Potentially eligible</span>
+        </a>
+        <a class="scheme-bucket scheme-bucket-warning"
+           href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">
+          <strong>{{ bucket_counts.more_info }}</strong>
+          <span>More information needed</span>
+        </a>
+        <a class="scheme-bucket scheme-bucket-danger"
+           href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">
+          <strong>{{ bucket_counts.not_eligible }}</strong>
+          <span>Appears not eligible</span>
+        </a>
+      </div>
+      <p class="scheme-note">
+        Based on the details saved for {{ resident.full_name }}. Review or change them at any time.
+      </p>
+      <a class="btn btn-outline-primary w-100" href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">
+        <i class="fa-solid fa-list-check me-2"></i>Review eligibility details
+      </a>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-solid fa-clipboard-question"></i>
+        <strong>Not checked yet</strong>
+        <span>Answer a few simple questions to see which schemes may match.</span>
+      </div>
+      <a class="btn btn-primary w-100" href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">
+        <i class="fa-solid fa-list-check me-2"></i>Check eligibility
+      </a>
+    {% endif %}
+  </section>
+</div>
+
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div>
+      <h3>Recently verified schemes</h3>
+      <p>Every scheme shows the date its details were last checked</p>
+    </div>
+    <a class="btn btn-light btn-sm" href="{{ url_for('schemes.directory', resident_id=resident.id) }}">
+      View all {{ total }} schemes <i class="fa-solid fa-arrow-right ms-1"></i>
+    </a>
+  </div>
+  {% if featured %}
+    <div class="scheme-grid">
+      {% for scheme in featured %}
+        {% set application = applications.get(scheme.id) %}
+        {% set bucket = None %}
+        {% include "schemes/_card.html" %}
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state('fa-landmark-flag', 'No schemes published yet',
+        'An administrator will add government schemes here once the details are verified.') }}
+  {% endif %}
+</section>
+
+<div class="resident-columns">
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3>My scheme applications</h3>
+        <p>{{ tracked|length }} application(s) being followed</p>
+      </div>
+      <a class="btn btn-light btn-sm" href="{{ url_for('schemes.applications', resident_id=resident.id) }}">
+        Open tracker
+      </a>
+    </div>
+    {% if tracked %}
+      <ul class="scheme-app-list">
+        {% for row in tracked[:4] %}
+          <li>
+            <div>
+              <strong>{{ row.scheme.name }}</strong>
+              <span>
+                {% if row.reference_number %}Ref {{ row.reference_number }} · {% endif %}
+                {% if row.application_date %}{{ row.application_date|nice_date }}{% else %}Date not recorded{% endif %}
+              </span>
+            </div>
+            <span class="status-pill status-{{ row.status_tone }}">{{ row.status_label }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-solid fa-folder-open"></i>
+        <strong>No applications recorded</strong>
+        <span>After applying on the official website, save the reference number here.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3>Before you apply</h3>
+        <p>How this page can help</p>
+      </div>
+    </div>
+    <ul class="tip-list small mb-0">
+      <li><i class="fa-solid fa-check"></i>Every scheme links to its official government website</li>
+      <li><i class="fa-solid fa-check"></i>Required documents can be ticked off as you collect them</li>
+      <li><i class="fa-solid fa-check"></i>Application reference numbers stay with your resident record</li>
+      <li><i class="fa-solid fa-check"></i>Eligibility results are guidance, not an approval</li>
+    </ul>
+    <div class="resident-callout info mt-3 mb-0">
+      <i class="fa-solid fa-circle-info"></i>
+      <span>
+        ElderMed does not submit applications and cannot read live status from government portals.
+        Always confirm details with the department before applying.
+      </span>
+    </div>
+  </section>
+</div>
+
+<p class="resident-privacy-note">
+  <i class="fa-solid fa-lock me-2"></i>
+  Scheme information last verified {{ last_verified|nice_date if last_verified else '—' }}.
+  Only {{ resident.full_name }}'s own applications and checklist are shown on this page.
+</p>
+{% endblock %}

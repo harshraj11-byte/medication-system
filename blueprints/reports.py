@@ -4,7 +4,7 @@ import io
 from datetime import date, datetime, timedelta
 
 from flask import Blueprint, Response, render_template, request
-from flask_login import login_required
+from decorators import caregiver_required
 
 from models import AdministrationLog, Resident, Schedule
 from utils import compliance_snapshot, handover_items
@@ -82,19 +82,19 @@ def _report_context():
 
 
 @reports_bp.route("/")
-@login_required
+@caregiver_required
 def index():
     return render_template("reports/index.html", **_report_context())
 
 
 @reports_bp.route("/print")
-@login_required
+@caregiver_required
 def print_view():
     return render_template("reports/print.html", **_report_context())
 
 
 @reports_bp.route("/handover")
-@login_required
+@caregiver_required
 def handover():
     hours = request.args.get("hours", type=int) or 12
     hours = max(1, min(hours, 48))
@@ -118,7 +118,7 @@ def _csv_response(rows, filename):
 
 
 @reports_bp.route("/export.csv")
-@login_required
+@caregiver_required
 def export_csv():
     kind = request.args.get("kind") or "summary"
     start, end, resident_id = _range()
@@ -235,7 +235,7 @@ def export_csv():
 
 
 @reports_bp.route("/export-handover.csv")
-@login_required
+@caregiver_required
 def export_handover():
     data = handover_items(request.args.get("hours", type=int) or 12)
     rows = [

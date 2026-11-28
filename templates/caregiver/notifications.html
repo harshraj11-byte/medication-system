@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notification centre{% endblock %}
+{% block page_subtitle %}Emergencies, medication reminders, missed doses and stock watch{% endblock %}
+
+{% block content %}
+<section class="resident-summary-grid staff-summary" aria-label="Notification summary">
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-red"><i class="fa-solid fa-tower-broadcast"></i></span>
+    <strong>{{ feed.summary.emergency_pending }}</strong><span>Open emergencies</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-amber"><i class="fa-regular fa-bell"></i></span>
+    <strong>{{ feed.summary.notifications }}</strong><span>Unacknowledged updates</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-slate"><i class="fa-solid fa-tablets"></i></span>
+    <strong>{{ feed.summary.overdue }}</strong><span>Overdue doses</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-blue"><i class="fa-solid fa-boxes-stacked"></i></span>
+    <strong>{{ feed.summary.low_stock }}</strong><span>Low-stock batches</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-amber"><i class="fa-solid fa-calendar-xmark"></i></span>
+    <strong>{{ feed.summary.expiring }}</strong><span>Expiring soon</span>
+  </article>
+</section>
+
+<div class="notification-page-grid">
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3><i class="fa-solid fa-tower-broadcast text-danger me-2"></i>Emergency requests</h3>
+        <p>Assigned caregiver, administrators and escalated staff only. Alerts escalate after {{ feed.escalation_minutes }} minute(s) without acknowledgement.</p>
+      </div>
+    </div>
+    {% if feed.alerts %}
+      <div class="staff-alert-list">
+        {% for alert in feed.alerts %}
+          <article class="staff-alert-card {{ 'is-pending' if alert.status == 'pending' }}">
+            <div class="staff-alert-top">
+              <span class="status-pill status-{{ 'danger' if alert.status == 'pending' else ('warning' if alert.status == 'acknowledged' else 'success') }}">
+                {{ alert.status_label }}
+              </span>
+              <strong>{{ alert.resident_name }} · Room {{ alert.room }}</strong>
+              <span>{{ alert.created_at_label }}</span>
+            </div>
+            <p class="mb-2">{{ alert.message }}</p>
+            <p class="staff-alert-meta">
+              Assigned to {{ alert.assigned_caregiver }} · Raised by {{ alert.requested_by }} · {{ alert.age_minutes }} min ago
+              {% if alert.escalated %}
+                · <span class="text-danger">Escalated to {{ alert.escalated_to or 'senior staff' }} at {{ alert.escalated_at_label }}</span>
+              {% endif %}
+            </p>
+            {% if alert.acknowledged_by %}
+              <p class="staff-alert-meta">
+                Acknowledged by {{ alert.acknowledged_by }} at {{ alert.acknowledged_at_label }}
+              </p>
+            {% endif %}
+            {% if alert.status == 'attended' %}
+              <p class="staff-alert-meta">
+                Attended by {{ alert.attended_by }} at {{ alert.attended_at_label }}
+                {% if alert.response_notes %}— “{{ alert.response_notes }}”{% endif %}
+              </p>
+            {% endif %}
+            <div class="staff-alert-actions">
+              {% if alert.status == 'pending' %}
+                <form method="post" action="{{ alert.acknowledge_url }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-light" type="submit">
+                    <i class="fa-solid fa-check me-1"></i>Acknowledge
+                  </button>
+                </form>
+              {% endif %}
+              {% if alert.status != 'attended' %}
+                <form method="post" action="{{ alert.attend_url }}" class="staff-attend-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input class="form-control form-control-sm" name="response_notes" required maxlength="1000"
+                         placeholder="Response / remarks after attending" aria-label="Response or remarks">
+                  <button class="btn btn-sm btn-danger" type="submit">
+                    <i class="fa-solid fa-kit-medical me-1"></i>Mark attended
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-regular fa-circle-check"></i>
+        <strong>No open emergency requests</strong>
+        <span>Resident emergency calls will appear here instantly.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3><i class="fa-regular fa-bell me-2"></i>Care updates</h3>
+        <p>Missed doses, new prescription uploads and system notices.</p>
+      </div>
+    </div>
+    {% if feed.notifications %}
+      <div class="staff-note-list">
+        {% for note in feed.notifications %}
+          <article class="staff-note">
+            <div class="staff-note-top">
+              <strong>{{ note.title }}</strong>
+              <span class="status-pill status-{{ 'warning' if note.status == 'pending' else ('info' if note.status == 'acknowledged' else 'success') }}">
+                {{ note.status_label }}
+              </span>
+            </div>
+            <p>{{ note.message }}</p>
+            <small>{{ note.created_at_label }}{% if note.resident_name %} · {{ note.resident_name }}{% endif %}</small>
+            <div class="staff-note-actions">
+              {% if note.status == 'pending' %}
+                <form method="post" action="{{ note.acknowledge_url }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-light" type="submit">Acknowledge</button>
+                </form>
+              {% endif %}
+              {% if note.status != 'resolved' %}
+                <form method="post" action="{{ note.resolve_url }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Resolve</button>
+                </form>
+              {% endif %}
+              {% if note.link_url %}
+                <a class="btn btn-sm btn-link" href="{{ note.link_url }}">Open record</a>
+              {% endif %}
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-regular fa-bell-slash"></i>
+        <strong>No care updates right now</strong>
+        <span>New uploads and missed doses will appear here.</span>
+      </div>
+    {% endif %}
+
+    {% if feed.watch %}
+      <h4 class="staff-subhead">Stock watch</h4>
+      <ul class="staff-watch-list">
+        {% for item in feed.watch %}
+          <li>
+            <i class="fa-solid {{ 'fa-calendar-xmark' if item.kind == 'expiry' else 'fa-triangle-exclamation' }}"></i>
+            <div>
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.message }}</small>
+            </div>
+            <a href="{{ item.link_url }}">Open</a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</div>
+
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div><h3>Emergency history</h3><p>Every request is retained with acknowledgement and attendance details</p></div>
+  </div>
+  {% if alerts %}
+    <div class="table-responsive">
+      <table class="table align-middle staff-history-table">
+        <thead>
+          <tr><th>Raised</th><th>Resident / room</th><th>Status</th><th>Acknowledged</th><th>Attended</th><th>Response</th></tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+            <tr>
+              <td>{{ alert.created_at.strftime('%d %b %Y, %I:%M %p').replace(' 0', ' ') }}
+                {% if alert.escalated_at %}<br><small class="text-danger">Escalated {{ alert.escalated_at.strftime('%I:%M %p').lstrip('0') }} to {{ alert.escalated_to.full_name if alert.escalated_to else 'staff' }}</small>{% endif %}
+              </td>
+              <td><strong>{{ alert.resident.full_name }}</strong><br><small>Room {{ alert.resident.room_number }}</small></td>
+              <td><span class="status-pill status-{{ 'danger' if alert.status == 'pending' else ('warning' if alert.status == 'acknowledged' else 'success') }}">{{ alert.status_label }}</span></td>
+              <td>{% if alert.acknowledged_by %}{{ alert.acknowledged_by.full_name }}<br><small>{{ alert.acknowledged_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}</small>{% else %}—{% endif %}</td>
+              <td>{% if alert.attended_by %}{{ alert.attended_by.full_name }}<br><small>{{ alert.attended_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}</small>{% else %}—{% endif %}</td>
+              <td>{{ alert.response_notes or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="resident-empty compact"><strong>No emergency records yet</strong></div>
+  {% endif %}
+</section>
+
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div><h3>Notification history</h3><p>Timestamps and staff who actioned each item</p></div>
+  </div>
+  {% if history %}
+    <div class="table-responsive">
+      <table class="table align-middle staff-history-table">
+        <thead>
+          <tr><th>Raised</th><th>Type</th><th>Message</th><th>Status</th><th>Actioned by</th></tr>
+        </thead>
+        <tbody>
+          {% for note in history %}
+            <tr>
+              <td>{{ note.created_at.strftime('%d %b %Y, %I:%M %p').replace(' 0', ' ') }}</td>
+              <td>{{ note.kind|replace('_', ' ')|title }}</td>
+              <td>
+                <strong>{{ note.title }}</strong><br>
+                <small>{{ note.message }}</small>
+                {% if note.resident %}<br><small class="text-muted">{{ note.resident.full_name }} · Room {{ note.resident.room_number }}</small>{% endif %}
+              </td>
+              <td><span class="status-pill status-{{ 'warning' if note.status == 'pending' else ('info' if note.status == 'acknowledged' else 'success') }}">{{ note.status_label }}</span></td>
+              <td>
+                {% if note.resolved_by %}
+                  {{ note.resolved_by.full_name }}<br><small>{{ note.resolved_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}</small>
+                {% elif note.acknowledged_by %}
+                  {{ note.acknowledged_by.full_name }}<br><small>{{ note.acknowledged_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}</small>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="resident-empty compact"><strong>No notifications recorded yet</strong></div>
+  {% endif %}
+</section>
+{% endblock %}

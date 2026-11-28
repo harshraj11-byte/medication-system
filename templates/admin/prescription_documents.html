@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "resident/_macros.html" import doc_status %}
+{% block title %}Uploaded prescriptions{% endblock %}
+{% block page_title %}Uploaded prescriptions{% endblock %}
+{% block page_subtitle %}Review family uploads before changing any medication record{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-4">
+  {% for key, label in [('pending', 'Awaiting review'), ('verified', 'Verified'), ('rejected', 'Not accepted'), ('all', 'All documents')] %}
+    <a class="btn {{ 'btn-primary' if status == key else 'btn-light' }}"
+       href="{{ url_for('admin.prescription_documents', status=key) }}">
+      {{ label }}
+      <span class="badge {{ 'bg-white text-primary' if status == key else 'bg-light text-dark' }} ms-1">{{ counts[key] }}</span>
+    </a>
+  {% endfor %}
+</div>
+
+<div class="resident-callout warning">
+  <i class="fa-solid fa-triangle-exclamation"></i>
+  <span>
+    Verifying a document only records that a clinician reviewed the scan. It never edits a
+    prescription, dose or schedule automatically. Use the prescription form to enter the
+    doctor's updated order manually.
+  </span>
+</div>
+
+<section class="card">
+  <div class="card-body">
+    {% if documents %}
+      <div class="document-review-list">
+        {% for doc in documents %}
+          <article class="document-review-card">
+            <div class="document-review-main">
+              <span class="document-review-icon {{ 'is-pdf' if not doc.is_image else 'is-image' }}">
+                <i class="fa-solid {{ 'fa-file-pdf' if not doc.is_image else 'fa-file-image' }}"></i>
+              </span>
+              <div class="document-review-body">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <strong>{{ doc.title }}</strong>
+                  {{ doc_status(doc) }}
+                </div>
+                <p class="mb-1">
+                  {{ doc.resident.full_name }} · Room {{ doc.resident.room_number }}
+                  <span class="text-muted">({{ doc.resident.resident_code }})</span>
+                </p>
+                <p class="text-muted small mb-1">
+                  Uploaded {{ doc.uploaded_at.strftime('%d %b %Y, %I:%M %p').replace(' 0', ' ') }}
+                  by {{ doc.uploaded_by.full_name if doc.uploaded_by else 'Unknown' }}
+                  · {{ doc.original_filename }} · {{ doc.size_label }}
+                </p>
+                {% if doc.description %}<p class="small mb-1">{{ doc.description }}</p>{% endif %}
+                {% if doc.reviewed_by %}
+                  <p class="small mb-0">
+                    {{ doc.status_label }} by {{ doc.reviewed_by.full_name }}
+                    on {{ doc.reviewed_at.strftime('%d %b %Y, %I:%M %p').replace(' 0', ' ') }}
+                    {% if doc.review_notes %} — “{{ doc.review_notes }}”{% endif %}
+                  </p>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                  <a class="btn btn-sm btn-primary" target="_blank" rel="noopener"
+                     href="{{ url_for('resident.download_document', document_id=doc.id) }}">
+                    <i class="fa-solid fa-eye me-1"></i>Open document
+                  </a>
+                  <a class="btn btn-sm btn-light"
+                     href="{{ url_for('resident.download_document', document_id=doc.id, download=1) }}">
+                    <i class="fa-solid fa-download me-1"></i>Download
+                  </a>
+                  <a class="btn btn-sm btn-light"
+                     href="{{ url_for('resident.prescriptions', resident_id=doc.resident_id) }}">
+                    Resident prescriptions
+                  </a>
+                  <form method="post" class="d-inline"
+                        action="{{ url_for('resident.delete_document', document_id=doc.id) }}"
+                        data-confirm="Delete the uploaded document '{{ doc.title|e }}'? The file is removed permanently.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Delete file</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+
+            <form method="post" class="document-review-form"
+                  action="{{ url_for('resident.review_document', document_id=doc.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <label class="form-label small" for="reviewNote{{ doc.id }}">Review note</label>
+              <textarea class="form-control form-control-sm" id="reviewNote{{ doc.id }}" name="review_notes"
+                        rows="2" maxlength="1000"
+                        placeholder="What did you check?">{{ doc.review_notes or '' }}</textarea>
+              <div class="d-flex gap-2 mt-2">
+                <button class="btn btn-sm btn-success" type="submit" name="status" value="verified">
+                  <i class="fa-solid fa-check me-1"></i>Verify
+                </button>
+                <button class="btn btn-sm btn-outline-danger" type="submit" name="status" value="rejected">
+                  <i class="fa-solid fa-xmark me-1"></i>Reject
+                </button>
+              </div>
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="resident-empty">
+        <i class="fa-regular fa-folder-open"></i>
+        <strong>No documents in this view</strong>
+        <span>Family prescription uploads will appear here for review.</span>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

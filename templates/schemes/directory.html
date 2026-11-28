@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+
+{% block title %}Scheme directory · {{ resident.full_name }}{% endblock %}
+{% block page_title %}Government schemes directory{% endblock %}
+{% block page_subtitle %}{{ resident.full_name }} · Room {{ resident.room_number }}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<div class="resident-page-head">
+  <a class="btn btn-light" href="{{ url_for('schemes.index', resident_id=resident.id) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to schemes
+  </a>
+  <div class="resident-page-head-text">
+    <h2>Find a scheme</h2>
+    <p>Search by name or keyword, then filter by category or government level.</p>
+  </div>
+</div>
+
+<section class="scheme-search-card">
+  <form method="get" action="{{ url_for('schemes.directory') }}" class="scheme-filter-form">
+    <input type="hidden" name="resident_id" value="{{ resident.id }}">
+    <div class="scheme-search-field">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input class="form-control" type="search" name="q" value="{{ q }}"
+             placeholder="Search scheme name or keyword" aria-label="Search schemes">
+    </div>
+    <select class="form-select" name="category" aria-label="Category filter">
+      <option value="all">All categories</option>
+      {% for key, label in categories.items() %}
+        <option value="{{ key }}" {{ 'selected' if category == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select class="form-select" name="level" aria-label="Government level filter">
+      <option value="all">Central and State</option>
+      {% for key, label in levels.items() %}
+        <option value="{{ key }}" {{ 'selected' if level == key }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter me-2"></i>Apply filters</button>
+    <a class="btn btn-light" href="{{ url_for('schemes.directory', resident_id=resident.id) }}">Reset</a>
+  </form>
+</section>
+
+<div class="scheme-results-head">
+  <p>
+    <strong>{{ results|length }}</strong> scheme(s) found of {{ total }} available
+    {% if q %} for “{{ q }}”{% endif %}
+  </p>
+  {% if not profile %}
+    <a class="link-quiet small" href="{{ url_for('schemes.eligibility', resident_id=resident.id) }}">
+      <i class="fa-solid fa-list-check me-1"></i>Check eligibility to label these schemes
+    </a>
+  {% endif %}
+</div>
+
+{% if results %}
+  <div class="scheme-grid">
+    {% for item in results %}
+      {% set scheme = item.scheme %}
+      {% set application = item.application %}
+      {% set bucket = item.bucket %}
+      {% include "schemes/_card.html" %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="resident-card">
+    {{ empty_state('fa-magnifying-glass', 'No schemes match these filters',
+        'Try a different keyword, or clear the filters to see every available scheme.') }}
+  </div>
+{% endif %}
+
+<div class="resident-callout info">
+  <i class="fa-solid fa-circle-info"></i>
+  <span>
+    Scheme details are checked against official government sources and each card shows the date of
+    the last verification. Always confirm the current rules on the official website before applying.
+  </span>
+</div>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import empty_state %}
+
+{% block title %}Scheme eligibility · {{ resident.full_name }}{% endblock %}
+{% block page_title %}Scheme eligibility check{% endblock %}
+{% block page_subtitle %}{{ resident.full_name }} · preliminary guidance only{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<div class="resident-page-head">
+  <a class="btn btn-light" href="{{ url_for('schemes.index', resident_id=resident.id) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to schemes
+  </a>
+  <div class="resident-page-head-text">
+    <h2>Which schemes may match?</h2>
+    <p>Answer what you can. The result is guidance, not a government decision.</p>
+  </div>
+</div>
+
+<div class="scheme-eligibility-layout">
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div>
+        <h3>Details used for the check</h3>
+        <p>Saved on {{ resident.full_name }}'s record — visible only to authorised family and administrators</p>
+      </div>
+    </div>
+
+    <form method="post" action="{{ url_for('schemes.eligibility', resident_id=resident.id) }}" class="scheme-eligibility-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="resident_id" value="{{ resident.id }}">
+
+      <div class="row g-3">
+        <div class="col-sm-6">
+          <label class="form-label" for="eligibilityAge">Age (years)</label>
+          <input class="form-control form-control-lg" id="eligibilityAge" name="age" type="number"
+                 min="0" max="120" inputmode="numeric"
+                 value="{{ profile.age if profile and profile.age is not none else resident.age }}">
+          <small class="text-muted">Prefilled from the resident record. Change it if it is out of date.</small>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="eligibilityState">State of residence</label>
+          <select class="form-select form-select-lg" id="eligibilityState" name="state">
+            <option value="">Not provided</option>
+            {% for state in states %}
+              <option value="{{ state }}" {{ 'selected' if profile and profile.state == state }}>{{ state }}</option>
+            {% endfor %}
+          </select>
+          <small class="text-muted">Needed for State Government schemes such as Karnataka's.</small>
+        </div>
+
+        <div class="col-sm-6">
+          <label class="form-label" for="eligibilityIncome">Annual family income (₹)</label>
+          <input class="form-control form-control-lg" id="eligibilityIncome" name="annual_income"
+                 type="number" min="0" step="1000" inputmode="numeric"
+                 value="{{ profile.annual_income if profile and profile.annual_income is not none else '' }}"
+                 placeholder="For example: 120000">
+          <small class="text-muted">Leave blank if you prefer not to share it; income-limited schemes will ask for more information.</small>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="eligibilityPension">Existing pension benefits</label>
+          <select class="form-select form-select-lg" id="eligibilityPension" name="receives_pension">
+            <option value="" {{ 'selected' if not profile or not profile.receives_pension }}>Not provided</option>
+            <option value="no" {{ 'selected' if profile and profile.receives_pension == 'no' }}>Not receiving any pension</option>
+            <option value="yes" {{ 'selected' if profile and profile.receives_pension == 'yes' }}>Already receiving a pension</option>
+          </select>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="eligibilityDisability">Disability status</label>
+          <select class="form-select form-select-lg" id="eligibilityDisability" name="disability_status">
+            <option value="" {{ 'selected' if not profile or not profile.disability_status }}>Not provided</option>
+            <option value="none" {{ 'selected' if profile and profile.disability_status == 'none' }}>No disability reported</option>
+            <option value="partial" {{ 'selected' if profile and profile.disability_status == 'partial' }}>Age-related difficulty / partial disability</option>
+            <option value="severe" {{ 'selected' if profile and profile.disability_status == 'severe' }}>Certified disability (40% or more)</option>
+          </select>
+        </div>
+        <div class="col-sm-6 d-flex align-items-end">
+          <button class="btn btn-primary btn-lg w-100" type="submit">
+            <i class="fa-solid fa-list-check me-2"></i>Save and check schemes
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <div class="resident-callout warning mt-4 mb-0">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <span>
+        These results are <strong>preliminary guidance</strong>. They are not an approval, a rejection
+        or a guarantee. The government department confirms eligibility after checking original documents.
+        Income, BPL status and residence are always verified officially.
+      </span>
+    </div>
+  </section>
+
+  <section class="resident-card scheme-eligibility-summary">
+    <div class="resident-card-head">
+      <div><h3>How the three groups work</h3><p>Simple, cautious matching</p></div>
+    </div>
+    <ul class="scheme-bucket-legend">
+      <li>
+        <span class="status-pill status-success">Potentially Eligible</span>
+        <p>The saved details match every published criterion ElderMed records for the scheme.</p>
+      </li>
+      <li>
+        <span class="status-pill status-warning">More Information Required</span>
+        <p>A detail the scheme asks for has not been provided, or the criterion cannot be checked here.</p>
+      </li>
+      <li>
+        <span class="status-pill status-danger">Appears Not Eligible</span>
+        <p>At least one published criterion, such as age or income, is not met by the saved details.</p>
+      </li>
+    </ul>
+  </section>
+</div>
+
+<div class="scheme-results-head">
+  <p><strong>{{ total }}</strong> active scheme(s) checked for {{ resident.full_name }}</p>
+  {% if not profile %}
+    <span class="chip chip-warning">No details saved yet — all schemes need information</span>
+  {% endif %}
+</div>
+
+{% for key in ['eligible', 'more_info', 'not_eligible'] %}
+  {% set label, tone = buckets[key] %}
+  <section class="resident-card scheme-result-group">
+    <div class="resident-card-head">
+      <div>
+        <h3><span class="status-pill status-{{ tone }}">{{ label }}</span></h3>
+        <p>{{ groups[key]|length }} scheme(s)</p>
+      </div>
+    </div>
+    {% if groups[key] %}
+      <div class="scheme-result-list">
+        {% for item in groups[key] %}
+          <article class="scheme-result-row">
+            <div class="scheme-result-body">
+              <div class="scheme-card-top">
+                <span class="scheme-tag scheme-tag-{{ item.scheme.level }}">{{ item.scheme.level_label }}</span>
+                <span class="scheme-tag scheme-tag-category">{{ item.scheme.category_label }}</span>
+              </div>
+              <h4>
+                <a href="{{ url_for('schemes.detail', slug=item.scheme.slug, resident_id=resident.id) }}">
+                  {{ item.scheme.name }}
+                </a>
+              </h4>
+              <p>{{ item.scheme.summary }}</p>
+              {% if item.reasons %}
+                <ul class="scheme-reasons">
+                  {% for reason in item.reasons %}<li>{{ reason }}</li>{% endfor %}
+                </ul>
+              {% endif %}
+            </div>
+            <div class="scheme-result-actions">
+              <span class="scheme-result-age">{{ item.scheme.age_label }}</span>
+              <a class="btn btn-sm btn-primary" href="{{ url_for('schemes.detail', slug=item.scheme.slug, resident_id=resident.id) }}">
+                View details
+              </a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      {{ empty_state('fa-circle-info', 'Nothing in this group',
+          'No scheme currently falls into this group for the saved details.') }}
+    {% endif %}
+  </section>
+{% endfor %}
+{% endblock %}

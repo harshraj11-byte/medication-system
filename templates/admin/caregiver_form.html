@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit caregiver' if caregiver else 'Add New Caregiver' }}{% endblock %}
+{% block page_title %}{{ 'Edit caregiver details' if caregiver else 'Add New Caregiver' }}{% endblock %}
+{% block page_subtitle %}
+  {{ caregiver.full_name ~ ' · ' ~ caregiver.display_code if caregiver else 'Create a login for a newly joined caregiver' }}
+{% endblock %}
+
+{% block content %}
+{% set current_status = form.get('is_active') or ('on' if (caregiver.is_active if caregiver else True) else 'off') %}
+<div class="row g-4">
+  <div class="col-xl-8">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-id-card-clip me-2"></i>Caregiver details</h2>
+          <p>All fields marked required are needed before the login can be issued</p>
+        </div>
+        <a class="link-quiet" href="{{ url_for('admin.caregivers') }}">Back to accounts</a>
+      </div>
+
+      <form method="post"
+            action="{{ url_for('admin.caregiver_edit', user_id=caregiver.id) if caregiver else url_for('admin.caregiver_new') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="caregiverCode">Caregiver ID</label>
+            <input class="form-control" id="caregiverCode" value="{{ next_code }}" disabled>
+            <small class="text-muted">
+              {{ 'Unique ID assigned to this account.' if caregiver else 'Generated automatically when you save.' }}
+            </small>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="caregiverName">Full name</label>
+            <input class="form-control" id="caregiverName" name="full_name" required maxlength="120"
+                   value="{{ form.get('full_name') or (caregiver.full_name if caregiver else '') }}"
+                   placeholder="Nurse Anita Rao">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="caregiverUsername">Username / login ID</label>
+            <input class="form-control" id="caregiverUsername" name="username" required maxlength="64"
+                   autocomplete="off" spellcheck="false"
+                   value="{{ form.get('username') or (caregiver.username if caregiver else '') }}"
+                   placeholder="anita.rao">
+            <small class="text-muted">Must be unique. Letters, numbers, dots and underscores work best.</small>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="caregiverEmail">Email address</label>
+            <input class="form-control" id="caregiverEmail" name="email" type="email" required maxlength="120"
+                   value="{{ form.get('email') or (caregiver.email if caregiver else '') }}"
+                   placeholder="anita.rao@example.com">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="caregiverPhone">Phone number</label>
+            <input class="form-control" id="caregiverPhone" name="phone" maxlength="30"
+                   value="{{ form.get('phone') or (caregiver.phone if caregiver else '') }}"
+                   placeholder="+91 98765 43210">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="caregiverJoining">Joining date</label>
+            <input class="form-control" id="caregiverJoining" name="joining_date" type="date"
+                   value="{{ form.get('joining_date') or (caregiver.joining_date.isoformat() if caregiver and caregiver.joining_date else today.isoformat()) }}">
+          </div>
+
+          {% if caregiver %}
+            <div class="col-12">
+              <div class="resident-callout info mb-0">
+                <i class="fa-solid fa-key"></i>
+                <span>
+                  Use <strong>Reset password</strong> on the profile page to issue a new temporary
+                  password. Changing details here never reveals an existing password.
+                </span>
+              </div>
+            </div>
+          {% else %}
+            <div class="col-md-6">
+              <label class="form-label" for="caregiverPassword">Temporary password</label>
+              <input class="form-control" id="caregiverPassword" name="password" type="password"
+                     required minlength="8" autocomplete="new-password">
+              <small class="text-muted">At least 8 characters. The caregiver must change it at first sign-in.</small>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="caregiverStatus">Account status</label>
+              <select class="form-select" id="caregiverStatus" name="is_active">
+                <option value="on" {{ 'selected' if current_status == 'on' }}>Active — can sign in immediately</option>
+                <option value="off" {{ 'selected' if current_status == 'off' }}>Inactive — login blocked until activated</option>
+              </select>
+            </div>
+          {% endif %}
+        </div>
+
+        {% if not caregiver %}
+          <hr class="my-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <h3 class="h6 mb-1">Assigned residents</h3>
+              <p class="text-muted small mb-0">The caregiver only sees the residents ticked here on their shift board.</p>
+            </div>
+            <a class="link-quiet small" href="{{ url_for('admin.residents') }}">Resident register</a>
+          </div>
+          {% if residents %}
+            <div class="resident-picker">
+              {% for resident in residents %}
+                <label class="resident-pick">
+                  <input class="form-check-input mt-1" type="checkbox" name="resident_ids" value="{{ resident.id }}"
+                         {{ 'checked' if resident.id in selected_ids }}>
+                  <span>
+                    <strong>{{ resident.full_name }}</strong>
+                    <small>
+                      Room {{ resident.room_number }} · {{ resident.resident_code }}
+                      {% if resident.caregiver %} · currently {{ resident.caregiver.full_name }}{% endif %}
+                    </small>
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+            <small class="text-muted">Optional — residents can also be assigned later from the caregiver profile.</small>
+          {% else %}
+            <p class="text-muted small mb-0">No active residents in the register yet.</p>
+          {% endif %}
+        {% endif %}
+
+        <div class="d-flex gap-2 mt-4">
+          <button class="btn btn-primary" type="submit">
+            <i class="fa-solid fa-user-plus me-2"></i>
+            {{ 'Save changes' if caregiver else 'Create caregiver login' }}
+          </button>
+          <a class="btn btn-light" href="{{ url_for('admin.caregivers') }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <h2><i class="fa-solid fa-list-check me-2"></i>New joinee checklist</h2>
+          <p>What happens after you save</p>
+        </div>
+      </div>
+      <ul class="tip-list small mb-0">
+        <li><i class="fa-solid fa-check"></i>A unique Caregiver ID is generated</li>
+        <li><i class="fa-solid fa-check"></i>The password is stored as a bcrypt hash</li>
+        <li><i class="fa-solid fa-check"></i>You see the login details once, on screen</li>
+        <li><i class="fa-solid fa-check"></i>Selected residents are linked to the caregiver</li>
+        <li><i class="fa-solid fa-check"></i>First sign-in forces a password change</li>
+        <li><i class="fa-solid fa-check"></i>Deactivation blocks the login immediately</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% set bucket_meta = {
+  'eligible': ('Potentially Eligible', 'success'),
+  'more_info': ('More Information Needed', 'warning'),
+  'not_eligible': ('Appears Not Eligible', 'danger')
+} %}
+<article class="scheme-card">
+  <div class="scheme-card-top">
+    <span class="scheme-tag scheme-tag-{{ scheme.level }}">{{ scheme.level_label }}</span>
+    <span class="scheme-tag scheme-tag-category">{{ scheme.category_label }}</span>
+  </div>
+  <h3>
+    <a href="{{ url_for('schemes.detail', slug=scheme.slug, resident_id=resident.id) }}">{{ scheme.name }}</a>
+  </h3>
+  <p class="scheme-summary">{{ scheme.summary }}</p>
+  <dl class="scheme-facts">
+    <div>
+      <dt>Age</dt>
+      <dd>{{ scheme.age_label }}</dd>
+    </div>
+    <div>
+      <dt>Benefit</dt>
+      <dd>{{ scheme.benefit_amount or 'See scheme details' }}</dd>
+    </div>
+  </dl>
+  <div class="scheme-card-foot">
+    <div class="scheme-card-tags">
+      {% if application and application.status != 'not_applied' %}
+        <span class="status-pill status-{{ application.status_tone }}">{{ application.status_label }}</span>
+      {% elif bucket and bucket in bucket_meta %}
+        <span class="status-pill status-{{ bucket_meta[bucket][1] }}">{{ bucket_meta[bucket][0] }}</span>
+      {% endif %}
+    </div>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('schemes.detail', slug=scheme.slug, resident_id=resident.id) }}">
+      Scheme details <i class="fa-solid fa-arrow-right ms-1"></i>
+    </a>
+  </div>
+  <p class="scheme-verified">
+    <i class="fa-solid fa-circle-check me-1"></i>Verified {{ scheme.last_verified_on|nice_date }}
+  </p>
+</article>

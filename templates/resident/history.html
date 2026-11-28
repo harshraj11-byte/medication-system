@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "resident/_macros.html" import clock, status_pill %}
+
+{% block title %}Medication history · {{ resident.full_name }}{% endblock %}
+{% block page_title %}Medication history{% endblock %}
+{% block page_subtitle %}{{ resident.full_name }} · Room {{ resident.room_number }}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<div class="resident-page-head">
+  <a class="btn btn-light" href="{{ url_for('resident.dashboard', resident_id=resident.id) }}">
+    <i class="fa-solid fa-arrow-left me-2"></i>Back to dashboard
+  </a>
+  <div class="resident-page-head-text">
+    <h2>{{ resident.full_name }}'s medication history</h2>
+    <p>{{ start.strftime('%d %b %Y') }} to {{ end.strftime('%d %b %Y') }} · {{ period_label }}</p>
+  </div>
+</div>
+
+<div class="resident-history-tabs" role="tablist" aria-label="History period">
+  {% for key, spec in [('daily', 'Today'), ('weekly', 'Last 7 days'), ('monthly', 'Last 30 days')] %}
+    <a class="resident-history-tab {{ 'active' if period == key }}"
+       href="{{ url_for('resident.history', resident_id=resident.id, period=key, status=status_filter, q=q) }}">
+      {{ spec }}
+    </a>
+  {% endfor %}
+</div>
+
+<section class="resident-summary-grid compact" aria-label="History summary">
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-slate"><i class="fa-solid fa-list-check"></i></span>
+    <strong>{{ counts.total }}</strong><span>Doses in period</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-green"><i class="fa-solid fa-circle-check"></i></span>
+    <strong>{{ counts.given }}</strong><span>Given</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-red"><i class="fa-solid fa-circle-xmark"></i></span>
+    <strong>{{ counts.missed }}</strong><span>Missed</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-amber"><i class="fa-solid fa-clock"></i></span>
+    <strong>{{ counts.delayed }}</strong><span>Delayed</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-blue"><i class="fa-solid fa-hourglass-half"></i></span>
+    <strong>{{ counts.scheduled }}</strong><span>Not yet recorded</span>
+  </article>
+</section>
+
+<section class="resident-card">
+  <form method="get" class="resident-filter-bar" role="search">
+    <input type="hidden" name="period" value="{{ period }}">
+    <div class="resident-search">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input type="search" class="form-control" name="q" value="{{ q }}"
+             placeholder="Search medicine name" aria-label="Search medicine name">
+    </div>
+    <div class="resident-filter-select">
+      <label class="visually-hidden" for="historyStatus">Status</label>
+      <select class="form-select" id="historyStatus" name="status">
+        <option value="all" {{ 'selected' if status_filter == 'all' }}>All statuses</option>
+        <option value="given" {{ 'selected' if status_filter == 'given' }}>Given</option>
+        <option value="missed" {{ 'selected' if status_filter == 'missed' }}>Missed</option>
+        <option value="delayed" {{ 'selected' if status_filter == 'delayed' }}>Delayed</option>
+        <option value="scheduled" {{ 'selected' if status_filter == 'scheduled' }}>Not yet recorded</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter me-2"></i>Apply</button>
+    {% if q or status_filter != 'all' %}
+      <a class="btn btn-light" href="{{ url_for('resident.history', resident_id=resident.id, period=period) }}">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if rows %}
+    <div class="resident-table-wrap">
+      <table class="resident-table resident-history-table">
+        <thead>
+          <tr>
+            <th>Date &amp; scheduled time</th>
+            <th>Medicine &amp; dosage</th>
+            <th>Actual time</th>
+            <th>Status</th>
+            <th>Caregiver</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in rows %}
+            <tr>
+              <td>
+                <strong>{{ s.scheduled_date.strftime('%d %b %Y') }}</strong>
+                <small class="resident-table-note">{{ clock(s.scheduled_time) }}</small>
+              </td>
+              <td>
+                <strong>{{ s.medicine.name }}</strong>
+                <small class="resident-table-note">{{ s.prescription.dosage if s.prescription else '—' }}</small>
+              </td>
+              <td>
+                {% if s.administration_log %}
+                  {{ s.administration_log.administered_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}
+                {% else %}
+                  <span class="text-muted">Not recorded</span>
+                {% endif %}
+              </td>
+              <td>{{ status_pill(s) }}</td>
+              <td>
+                {% if s.administration_log and s.administration_log.administered_by %}
+                  {{ s.administration_log.administered_by.full_name }}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if s.administration_log %}
+                  {% if s.administration_log.delay_reason %}
+                    <span class="resident-remark">{{ s.administration_log.delay_reason }}</span>
+                  {% endif %}
+                  {% if s.administration_log.caregiver_remarks %}
+                    <small class="resident-table-note">{{ s.administration_log.caregiver_remarks }}</small>
+                  {% endif %}
+                  {% if not s.administration_log.delay_reason and not s.administration_log.caregiver_remarks %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="resident-empty">
+      <i class="fa-regular fa-rectangle-list"></i>
+      <strong>No medication records match</strong>
+      <span>Try a different period, status or search term.</span>
+    </div>
+  {% endif %}
+</section>
+
+<p class="resident-privacy-note">
+  <i class="fa-solid fa-lock me-2"></i>
+  This history is read-only. Only caregivers can record that a dose was given, delayed or missed.
+</p>
+{% endblock %}

@@ -3,17 +3,24 @@
 Run via ``python seed.py`` or through Settings -> Reset / Re-seed Demo Data.
 Everything is wiped and rebuilt so a viva demonstration always starts identically.
 """
+import os
 import random
 from datetime import date, datetime, time, timedelta
+
+from flask import current_app
 
 from extensions import db
 from models import (
     AdministrationLog,
     AuditLog,
+    EmergencyAlert,
     Inventory,
     Medicine,
+    Notification,
     Prescription,
+    PrescriptionDocument,
     Resident,
+    ResidentAccess,
     Schedule,
     User,
 )
@@ -38,7 +45,20 @@ DELAY_REASONS = [
 
 def _clear_all():
     """Delete rows children-first so foreign keys stay satisfied."""
+    upload_root = current_app.config.get("PRESCRIPTION_UPLOAD_FOLDER")
+    if upload_root and os.path.isdir(upload_root):
+        for folder, _dirs, files in os.walk(upload_root):
+            for name in files:
+                try:
+                    os.remove(os.path.join(folder, name))
+                except OSError:  # pragma: no cover - best effort cleanup
+                    pass
+
     for model in (
+        Notification,
+        EmergencyAlert,
+        PrescriptionDocument,
+        ResidentAccess,
         AdministrationLog,
         Schedule,
         Prescription,
@@ -83,6 +103,50 @@ def _create_users():
     db.session.add_all([admin, caregiver1, caregiver2])
     db.session.flush()
     return admin, caregiver1, caregiver2
+
+
+def _create_family_users(residents):
+    """Demo family accounts linked to existing resident records (no duplicates)."""
+    margaret = next(r for r in residents if r.resident_code == "RES-101")
+    harold = next(r for r in residents if r.resident_code == "RES-102")
+
+    daniel = User(
+        username="family1",
+        email="daniel.whitfield@example.com",
+        full_name="Daniel Whitfield",
+        role="family",
+        phone="+1 415 555 0132",
+    )
+    daniel.set_password("Family@123")
+
+    susan = User(
+        username="family2",
+        email="susan.bennett@example.com",
+        full_name="Susan Bennett",
+        role="family",
+        phone="+1 415 555 0133",
+    )
+    susan.set_password("Family@123")
+
+    db.session.add_all([daniel, susan])
+    db.session.flush()
+    db.session.add_all(
+        [
+            ResidentAccess(
+                user_id=daniel.id,
+                resident_id=margaret.id,
+                relationship_label="Son",
+                can_upload=True,
+            ),
+            ResidentAccess(
+                user_id=susan.id,
+                resident_id=harold.id,
+                relationship_label="Daughter",
+                can_upload=True,
+            ),
+        ]
+    )
+    return daniel, susan
 
 
 def _create_residents(caregiver1, caregiver2):
@@ -413,6 +477,7 @@ def seed_database():
 
     admin, caregiver1, caregiver2 = _create_users()
     residents = _create_residents(caregiver1, caregiver2)
+    _create_family_users(residents)
     medicines = _create_medicines()
     _create_inventory(medicines)
     prescriptions = _create_prescriptions(residents, medicines)

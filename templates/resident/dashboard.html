@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% from "resident/_macros.html" import clock, status_pill, doc_status %}
+
+{% block title %}{{ resident.full_name }} · My medication{% endblock %}
+{% block page_title %}My medication dashboard{% endblock %}
+{% block page_subtitle %}A simple, private view for {{ resident.full_name }}{% endblock %}
+{% block body_class %}resident-body{% endblock %}
+
+{% block content %}
+<section class="resident-hero">
+  <div class="resident-hero-main">
+    <span class="resident-eyebrow">Room {{ resident.room_number }} · {{ resident.resident_code }}</span>
+    <h2>{{ resident.full_name }}</h2>
+    <p class="resident-hero-sub">
+      {{ resident.age }} years · {{ resident.gender }}
+      {% if resident.caregiver %}
+        · Assigned caregiver: <strong>{{ resident.caregiver.full_name }}</strong>
+        {% if resident.caregiver.phone %}<span class="resident-hero-contact">{{ resident.caregiver.phone }}</span>{% endif %}
+      {% else %}
+        · <strong>No caregiver assigned yet</strong>
+      {% endif %}
+    </p>
+    <div class="resident-hero-tags">
+      <span class="status-pill status-{{ overall_tone }}">{{ overall_status }}</span>
+      <span class="resident-note">{{ overall_note }}</span>
+    </div>
+  </div>
+  <div class="resident-hero-side">
+    <div class="resident-profile-line"><span>Allergies</span><strong>{{ resident.allergies or "None recorded" }}</strong></div>
+    <div class="resident-profile-line"><span>Emergency contact</span><strong>{{ resident.emergency_contact_name or "Not recorded" }}</strong></div>
+    {% if resident.emergency_contact_phone %}
+      <div class="resident-profile-line"><span>Contact number</span><strong>{{ resident.emergency_contact_phone }}</strong></div>
+    {% endif %}
+    <div class="resident-profile-line"><span>7-day adherence</span><strong>{{ adherence.rate }}%</strong></div>
+  </div>
+</section>
+
+{% if is_family_view %}
+<section class="emergency-call-card" aria-labelledby="emergencyCallTitle">
+  <div class="emergency-call-copy">
+    <span class="emergency-call-kicker"><i class="fa-solid fa-triangle-exclamation me-2"></i>Need help now?</span>
+    <h2 id="emergencyCallTitle">Press this button to call the caregiver</h2>
+    <p>
+      A caregiver will be alerted straight away with your name and room number.
+      Stay where you are and keep your phone nearby.
+    </p>
+  </div>
+  <div class="emergency-call-action">
+    <button type="button" class="btn resident-emergency-button"
+            data-emergency-call
+            data-url="{{ url_for('resident.emergency', resident_id=resident.id) }}"
+            {% if open_alert %}disabled{% endif %}>
+      <i class="fa-solid fa-tower-broadcast me-3"></i>I AM NOT FEELING WELL - CALL CAREGIVER
+    </button>
+    <div class="resident-emergency-status {{ 'd-none' if not recent_alerts else '' }}"
+         id="residentEmergencyStatus"
+         data-alerts-url="{{ url_for('resident.alerts', resident_id=resident.id) }}"
+         data-initial-alert-id="{{ open_alert.id if open_alert else '' }}">
+      {% if recent_alerts %}
+        {% set latest = recent_alerts[0] %}
+        <span class="status-pill status-{{ 'danger' if latest.status == 'pending' else ('warning' if latest.status == 'acknowledged' else 'success') }}">
+          {{ latest.status_label }}
+        </span>
+        <span>
+          Request sent {{ latest.created_at.strftime('%d %b at %I:%M %p').replace(' 0', ' ') }}
+          {% if latest.acknowledged_by %}· acknowledged by {{ latest.acknowledged_by.full_name }}{% endif %}
+          {% if latest.attended_by %}· attended by {{ latest.attended_by.full_name }}{% endif %}
+        </span>
+      {% endif %}
+    </div>
+    <p class="emergency-call-disclaimer">
+      This button calls the home's caregiver. It does <strong>not</strong> replace emergency
+      services — if the resident is in immediate danger, call local emergency services.
+    </p>
+  </div>
+</section>
+{% endif %}
+
+<section class="resident-summary-grid" aria-label="Medication summary">
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-blue"><i class="fa-solid fa-prescription-bottle-medical"></i></span>
+    <strong>{{ active_prescriptions|length }}</strong>
+    <span>Current medicines</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-slate"><i class="fa-solid fa-calendar-day"></i></span>
+    <strong>{{ schedules|length }}</strong>
+    <span>Today's doses</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-green"><i class="fa-solid fa-circle-check"></i></span>
+    <strong>{{ given_today|length }}</strong>
+    <span>Completed today</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-amber"><i class="fa-solid fa-hourglass-half"></i></span>
+    <strong>{{ pending|length }}</strong>
+    <span>Pending doses</span>
+  </article>
+  <article class="resident-stat">
+    <span class="resident-stat-icon tone-red"><i class="fa-solid fa-circle-xmark"></i></span>
+    <strong>{{ missed_today|length }}</strong>
+    <span>Missed today</span>
+  </article>
+</section>
+
+<div class="resident-columns">
+  <section class="resident-card resident-card-wide">
+    <div class="resident-card-head">
+      <div>
+        <h3>Today's medication schedule</h3>
+        <p>{{ today.strftime('%A, %d %B %Y') }}</p>
+      </div>
+      <a class="btn btn-light btn-sm" href="{{ url_for('resident.history', resident_id=resident.id, period='weekly') }}">
+        Full history <i class="fa-solid fa-arrow-right ms-1"></i>
+      </a>
+    </div>
+    {% if schedules %}
+      <div class="resident-table-wrap">
+        <table class="resident-table">
+          <thead>
+            <tr><th>Time</th><th>Medicine</th><th>Dosage</th><th>Status</th><th>Recorded by</th></tr>
+          </thead>
+          <tbody>
+            {% for s in schedules %}
+              <tr>
+                <td class="resident-time">{{ clock(s.scheduled_time) }}</td>
+                <td>
+                  <strong>{{ s.medicine.name }}</strong>
+                  {% if s.prescription and s.prescription.special_instructions %}
+                    <small class="resident-table-note">{{ s.prescription.special_instructions }}</small>
+                  {% endif %}
+                </td>
+                <td>{{ s.prescription.dosage if s.prescription else '—' }}</td>
+                <td>{{ status_pill(s) }}</td>
+                <td>
+                  {% if s.administration_log and s.administration_log.administered_by %}
+                    {{ s.administration_log.administered_by.full_name }}
+                    <small class="resident-table-note">{{ s.administration_log.administered_at.strftime('%I:%M %p').lstrip('0') }}</small>
+                  {% else %}
+                    <span class="text-muted">Not yet</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="resident-empty">
+        <i class="fa-regular fa-circle-check"></i>
+        <strong>No medication scheduled today</strong>
+        <span>There are no doses on the plan for today.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div><h3>Next medicines</h3><p>Upcoming times today</p></div>
+    </div>
+    {% if upcoming %}
+      <ol class="resident-upcoming">
+        {% for s in upcoming %}
+          <li>
+            <span class="resident-upcoming-time">{{ clock(s.scheduled_time) }}</span>
+            <div>
+              <strong>{{ s.medicine.name }}</strong>
+              <small>{{ s.prescription.dosage if s.prescription else '' }}</small>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-regular fa-clock"></i>
+        <strong>No more doses today</strong>
+        <span>All of today's remaining doses have been recorded.</span>
+      </div>
+    {% endif %}
+
+    {% if overdue %}
+      <div class="resident-callout danger">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>{{ overdue|length }} dose(s) are overdue. The care team has been alerted.</span>
+      </div>
+    {% elif delayed_today %}
+      <div class="resident-callout warning">
+        <i class="fa-solid fa-clock"></i>
+        <span>{{ delayed_today|length }} dose(s) were delayed today. Your caregiver added a reason.</span>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="resident-columns">
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div><h3>Current medicines</h3><p>Prescribed by the doctor</p></div>
+      <a class="btn btn-light btn-sm" href="{{ url_for('resident.prescriptions', resident_id=resident.id) }}">Prescriptions</a>
+    </div>
+    {% if active_prescriptions %}
+      <ul class="resident-med-list">
+        {% for p in active_prescriptions %}
+          <li>
+            <span class="resident-med-icon"><i class="fa-solid fa-capsules"></i></span>
+            <div>
+              <strong>{{ p.medicine.name }}</strong>
+              <span>{{ p.dosage }} · {{ p.frequency_label }}</span>
+              <small>
+                Times: {{ p.effective_timings|join(', ') if p.effective_timings else 'As needed' }}
+                {% if p.prescribing_doctor %} · {{ p.prescribing_doctor }}{% endif %}
+              </small>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-solid fa-prescription-bottle"></i>
+        <strong>No current prescriptions</strong>
+        <span>No active medicines are prescribed at the moment.</span>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="resident-card">
+    <div class="resident-card-head">
+      <div><h3>Recent updates</h3><p>Latest care records</p></div>
+    </div>
+    {% if recent_logs or recent_notifications %}
+      <ul class="resident-update-list">
+        {% for log in recent_logs %}
+          <li>
+            <span class="status-dot status-{{ {'given': 'success', 'missed': 'danger', 'delayed': 'warning'}.get(log.status, 'neutral') }}"></span>
+            <div>
+              <strong>{{ log.schedule.medicine.name }} — {{ log.status|title }}</strong>
+              <span>{{ log.administered_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}
+                {% if log.administered_by %}· {{ log.administered_by.full_name }}{% endif %}</span>
+              {% if log.caregiver_remarks %}<small>{{ log.caregiver_remarks }}</small>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+        {% for note in recent_notifications %}
+          <li>
+            <span class="status-dot status-info"></span>
+            <div>
+              <strong>{{ note.title }}</strong>
+              <span>{{ note.created_at.strftime('%d %b, %I:%M %p').replace(' 0', ' ') }}</span>
+              <small>{{ note.message }}</small>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="resident-empty compact">
+        <i class="fa-regular fa-bell"></i>
+        <strong>No updates yet</strong>
+        <span>Caregiver updates will appear here.</span>
+      </div>
+    {% endif %}
+
+    {% if documents %}
+      <div class="resident-doc-summary">
+        <i class="fa-solid fa-file-medical"></i>
+        <span>{{ documents|length }} uploaded prescription document(s)</span>
+        <a href="{{ url_for('resident.prescriptions', resident_id=resident.id) }}">View</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+{% if recent_alerts %}
+<section class="resident-card">
+  <div class="resident-card-head">
+    <div><h3>Recent caregiver calls</h3><p>Every request is kept on record</p></div>
+  </div>
+  <div class="resident-alert-history">
+    {% for alert in recent_alerts %}
+      <article class="resident-alert-row">
+        <span class="status-pill status-{{ 'danger' if alert.status == 'pending' else ('warning' if alert.status == 'acknowledged' else 'success') }}">{{ alert.status_label }}</span>
+        <div>
+          <strong>{{ alert.created_at.strftime('%d %b %Y, %I:%M %p').replace(' 0', ' ') }}</strong>
+          <span>
+            {% if alert.acknowledged_by %}Acknowledged by {{ alert.acknowledged_by.full_name }}. {% endif %}
+            {% if alert.attended_by %}Attended by {{ alert.attended_by.full_name }}. {% endif %}
+            {% if alert.response_notes %}“{{ alert.response_notes }}”{% endif %}
+          </span>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<p class="resident-privacy-note">
+  <i class="fa-solid fa-lock me-2"></i>
+  This page only shows {{ resident.full_name }}'s information. Care records are read-only here;
+  only the care team can change them.
+</p>
+{% endblock %}
+
+{% block scripts %}
+{% if is_family_view %}
+<script src="{{ url_for('static', filename='js/resident.js') }}"></script>
+{% endif %}
+{% endblock %}
