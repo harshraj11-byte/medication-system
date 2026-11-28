@@ -64,6 +64,7 @@ def create_app(config_class=Config, seed=True):
     def _enforce_account_state():
         """Deactivated accounts lose access at once; temporary passwords must be replaced."""
         if not current_user.is_authenticated:
+
             return None
         if not current_user.is_active:
             logout_user()
