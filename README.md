@@ -22,7 +22,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open **http://127.0.0.1:5000** and sign in:
+Open https://medication-system-yc49.onrender.com and sign in:
 
 | Role          | Username     | Password   |
 | ------------- | ------------ | ---------- |
@@ -193,6 +193,8 @@ Get-ChildItem .venv\Lib\site-packages\sqlalchemy -Recurse -Filter *.pyd |
 
 The app runs fully in pure-Python SQLAlchemy mode. If bcrypt is also unavailable, the app falls
 back to Werkzeug scrypt hashes automatically.
-#   m e d i c a t i o n - s y s t e m  
- #   m e d - s y s t e m  
+#   m e d i c a t i o n - s y s t e m 
+ 
+ #   m e d - s y s t e m 
+ 
  
