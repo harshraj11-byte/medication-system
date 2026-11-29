@@ -24,10 +24,11 @@ python app.py
 
 Open https://medication-system-yc49.onrender.com and sign in:
 
-| Role          | Username     | Password   |
-| ------------- | ------------ | ---------- |
-| Administrator | `admin`      | `Admin@123`|
-| Caregiver     | `caregiver1` | `Care@123` |
+| Role          | Username     | Password     |
+| ------------- | ------------ | ------------ |
+| Administrator | `admin`      | `Admin@123`  |
+| Caregiver     | `caregiver1` | `Care@123`   |
+| Family        | `family1`    | `Family@123` |
 
 The database (`instance/eldermed.db`) is created and seeded automatically on first run with
 8 residents, 10 medicines, 14 stock batches, 18 prescriptions, ~375 dose slots and a week of
